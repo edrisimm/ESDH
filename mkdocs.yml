@@ -1,0 +1,109 @@
+site_name: Energy Systems Data Hub
+site_description: A semantic lakehouse for energy systems research data - versioned storage, domain validation, and a queryable knowledge graph behind one API.
+docs_dir: docs
+site_url: https://localhost:8008
+
+theme:
+  name: material
+  language: en
+  logo: assets/fen.png
+  palette:
+    - scheme: default
+      primary: teal
+      accent: green
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark-mode
+
+    - scheme: slate
+      primary: teal
+      accent: green
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light-mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - toc.follow
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - instant
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Getting Started: getting-started/index.md
+    - Your First Upload: getting-started/your-first-upload.md
+    - First-Run Problems: getting-started/first-run-problems.md
+  - Concepts:
+    - Overview: concepts/index.md
+    - Glossary: concepts/glossary.md
+    - Architecture: concepts/architecture.md
+    - Repositories and Branches: concepts/repositories-and-branches.md
+    - Storage Layout: concepts/storage-layout.md
+    - Storage and Metadata Topology: concepts/storage-and-metadata.md
+    - Capabilities:
+      - Overview: concepts/capabilities/index.md
+      - Validation and Ingestion: concepts/capabilities/validation-and-ingestion.md
+      - Version Control and Provenance: concepts/capabilities/version-control-and-provenance.md
+      - Semantic Search: concepts/capabilities/semantic-search.md
+      - Research Workflows: concepts/capabilities/research-workflows.md
+  - Tutorials:
+    - Overview: tutorials/index.md
+    - 1. Guided Tour for Energy Modellers: tutorials/01-guided-tour.md
+    - 2. Your First CESDM Model: tutorials/02-first-cesdm-model.md
+    - 3. Raw Data Lifecycle: tutorials/03-raw-data-lifecycle.md
+    - 4. Dataset Versioning: tutorials/04-versioning.md
+    - 5. Tracking Data Lineage: tutorials/05-lineage.md
+    - 6. The CESDM YAML Lifecycle: tutorials/06-cesdm-lifecycle.md
+    - 7. Scenario Deltas - The 5-Minute Proof: tutorials/07-scenario-deltas.md
+    - 8. A Multi-Country Model: tutorials/08-multi-country-model.md
+    - 9. Multi-Researcher Lineage: tutorials/09-multi-researcher.md
+  - How-to Guides:
+    - Overview: how-to/index.md
+    - Browse the Catalog: how-to/browse-the-catalog.md
+    - Query into DataFrames: how-to/query-into-dataframes.md
+    - Search with Natural Language: how-to/search-with-natural-language.md
+    - Query Sub-Scenarios: how-to/query-sub-scenarios.md
+    - Work with Large Files: how-to/work-with-large-files.md
+    - Manage Datasets: how-to/manage-datasets.md
+    - Version and Branch: how-to/version-and-branch.md
+    - Track Lineage: how-to/track-lineage.md
+    - Fix a Tier Misclassification: how-to/fix-tier-misclassification.md
+    - Extend the CESDM Schema: how-to/extend-the-cesdm-schema.md
+    - Operate the Stack: how-to/operate-the-stack.md
+    - Troubleshooting: how-to/troubleshooting.md
+  - Reference:
+    - Overview: reference/index.md
+    - Gateway HTTP API: reference/api.md
+    - Python SDK: reference/sdk.md
+    - RDF Vocabulary: reference/rdf-vocabulary.md
+    - Configuration: reference/configuration.md
+    - CLI and Make: reference/cli-and-make.md
+    - Errors: reference/errors.md
+    - ScenarioManager: reference/scenario-manager.md
+  - Contributing:
+    - Overview: contributing/index.md
+    - Documentation Guidelines: contributing/documentation.md
+    - Internals: contributing/internals.md
+    - Design History: contributing/design-history.md
+    - Migration Notes: contributing/migration-notes.md
+    - Roadmap: contributing/roadmap.md
+
+exclude_docs: |
+  CLAUDE.md
+  documentation-audit.md
+
+markdown_extensions:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search:
+      separator: '[\s\-]+'

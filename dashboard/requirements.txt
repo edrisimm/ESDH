@@ -1,0 +1,10 @@
+streamlit==1.35.0
+requests==2.31.0
+pandas==2.2.2
+plotly==5.22.0
+# Pinned explicitly: streamlit only declares pyarrow>=7.0, so an unpinned build
+# resolves whatever is newest at build time. streamlit==1.35.0 (May 2024) was
+# never tested against pyarrow releases from ~2 years later - that ABI gap is
+# a credible cause of the segfaults (exit 139, no Python traceback) observed
+# in st.dataframe/Arrow serialization. Pin to a version contemporaneous with it.
+pyarrow==16.1.0

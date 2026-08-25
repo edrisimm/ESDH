@@ -1,0 +1,190 @@
+services:
+  # Object Storage Layer
+  minio:
+    image: minio/minio:latest
+    container_name: dlm-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadminpassword}
+    command: server /data --console-address ":9001"
+    volumes:
+      - ./docker/minio/data:/data
+
+  # No minio-init / pre-created bucket here - the platform is multi-repository
+  # native. Each project's dedicated bucket ({repository}-bucket) is autoprovisioned
+  # on demand by the gateway (services/lakefs_client.py::_ensure_minio_bucket) on
+  # that project's first upload; there is no platform-wide default bucket to
+  # pre-create at stack startup.
+
+  # Data Version Control Layer (Git-for-Data wrapper over MinIO)
+  lakefs:
+    image: treeverse/lakefs:latest
+    container_name: dlm-lakefs
+    ports:
+      - "8000:8000"
+    depends_on:
+      - minio
+    environment:
+      LAKEFS_BLOCKSTORE_TYPE: s3
+      LAKEFS_BLOCKSTORE_S3_FORCE_PATH_STYLE: "true"
+      LAKEFS_BLOCKSTORE_S3_ENDPOINT: "http://minio:9000"
+      LAKEFS_BLOCKSTORE_S3_CREDENTIALS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
+      LAKEFS_BLOCKSTORE_S3_CREDENTIALS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadminpassword}
+      LAKEFS_DATABASE_TYPE: local
+      LAKEFS_AUTH_ENCRYPT_SECRET_KEY: ${LAKEFS_AUTH_ENCRYPT_SECRET_KEY:-abcdefghijklmnopabcdefghijklmnop}
+      # Auto-bootstrap the installation on first boot with deterministic credentials.
+      # `lakefs run` performs setup automatically when these are set and the DB is empty,
+      # so the keys always match what the gateway uses (no manual /setup UI step).
+      LAKEFS_INSTALLATION_USER_NAME: admin
+      LAKEFS_INSTALLATION_ACCESS_KEY_ID: ${LAKEFS_ACCESS_KEY_ID}
+      LAKEFS_INSTALLATION_SECRET_ACCESS_KEY: ${LAKEFS_SECRET_ACCESS_KEY}
+    volumes:
+      # Persist LakeFS state by mounting the lakefs user's HOME. The image runs as user
+      # `lakefs` (uid 100, HOME=/home/lakefs) and stores its Badger KV DB at ~/lakefs/metadata.
+      # We mount at /home/lakefs (not the deeper metadata dir) because that dir exists in the
+      # image owned by `lakefs`, so Docker initializes the fresh volume with correct ownership -
+      # mounting a non-existent subpath yields a root-owned volume and a "permission denied" on LOCK.
+      # Bind mount (not a named volume) so data survives `docker compose down -v`.
+      - ./docker/lakefs/data:/home/lakefs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/_lakefs/healthcheck || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  # Semantic Knowledge Layer
+  fuseki:
+    build:
+      context: ./docker/fuseki
+      dockerfile: Dockerfile
+    image: apache/jena-fuseki:6.1.0  # This names the locally built image tag
+    container_name: dlm-fuseki
+    ports:
+      - "3030:3030"
+    command: [ "--config=/fuseki/config.ttl" ]
+    environment:
+      FUSEKI_PASSWORD: ${FUSEKI_PASSWORD:-adminpassword}
+      FUSEKI_BASE: /fuseki/run
+    volumes:
+      - ./docker/fuseki/databases:/fuseki-base/databases
+      - ./docker/fuseki/config.ttl:/fuseki/config.ttl:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3030/$$/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # Central API Gateway & NL Translation Interface
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/gateway/Dockerfile
+    container_name: dlm-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      FUSEKI_URL: "http://fuseki:3030/energy-ds"
+      FUSEKI_PASSWORD: ${FUSEKI_PASSWORD:-adminpassword}
+      LAKEFS_URL: "http://lakefs:8000"
+      # No LAKEFS_REPO here - the platform is multi-repository native. Every
+      # request supplies its target project via the X-CESDH-Repository header
+      # (src/gateway/dependencies.py::valid_repository); the gateway autoprovisions
+      # that project's dedicated LakeFS repository + MinIO bucket on first use.
+      # LakeFS API credentials - generate via the LakeFS UI on first boot
+      # then update these values (or use a .env file)
+      LAKEFS_ACCESS_KEY_ID: ${LAKEFS_ACCESS_KEY_ID}
+      LAKEFS_SECRET_ACCESS_KEY: ${LAKEFS_SECRET_ACCESS_KEY}
+      CESDM_SCHEMA_DIR: "/app/schemas"
+      CESDM_LIBRARY_YAML: "/app/library/default_library.yaml"
+      SCENARIO_BASE_DIR: "/app/scenarios"
+      # LLM for NL-to-SPARQL - routed to local Ollama by default.
+      # To use OpenAI instead, set OPENAI_API_KEY and clear LLM_BASE_URL.
+      OPENAI_API_KEY: "ollama"
+      LLM_BASE_URL: "http://ollama:11434/v1"
+      LLM_MODEL: "llama3.1:8b"
+    volumes:
+      # Parent baseline/sub-scenario directory for sub-scenario delta inflation
+      # (services/scenario_inflation.py::file_reference_loader does a recursive
+      # rglob by reference_scenario_id, so any nesting under here resolves).
+      - ./cesdm/sweet-cosi-cesdm/data:/app/scenarios:ro
+    depends_on:
+      fuseki:
+        condition: service_healthy
+      lakefs:
+        condition: service_healthy
+      ollama-warmup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Local LLM (OpenAI-compatible API)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dlm-ollama
+    ports:
+      - "11434:11434"
+    environment:
+      # Keep the model resident between requests instead of unloading it after
+      # Ollama's short default idle window, which would otherwise force a fresh
+      # multi-second cold load on the next query.
+      OLLAMA_KEEP_ALIVE: "30m"
+      # This is a single CPU-inference 8B model with no GPU - serialize requests
+      # rather than let concurrent generations fight over the same RAM/CPU budget.
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama_data:/root/.ollama
+
+  # Pulls (idempotent - no-op once cached in ollama_data) and loads the NL-to-SPARQL
+  # model into memory before the gateway starts accepting traffic. Without this, the
+  # first real query after a fresh `up` pays Ollama's cold-load time inline and can
+  # time out / cause Fuseki-side contention while the model loads into RAM.
+  ollama-warmup:
+    image: ollama/ollama:latest
+    container_name: dlm-ollama-warmup
+    environment:
+      OLLAMA_HOST: "http://ollama:11434"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        until ollama list >/dev/null 2>&1; do sleep 2; done;
+        ollama pull llama3.1:8b && ollama run llama3.1:8b "ok"
+    depends_on:
+      - ollama
+
+  # Dataset Dashboard
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: dlm-dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      GATEWAY_URL: "http://gateway:8080"
+      STREAMLIT_SERVER_HEADLESS: "true"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  # Documentation (MkDocs-Material)
+  documentation:
+    image: squidfunk/mkdocs-material:latest
+    container_name: dlm-docs
+    ports:
+      - "8008:8000"
+    volumes:
+      - .:/docs
+    command: serve --dev-addr=0.0.0.0:8000
+
+volumes:
+  ollama_data:

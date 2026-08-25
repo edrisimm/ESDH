@@ -1,0 +1,12 @@
+__init__.py
+client.py
+pyproject.toml
+setup.py
+./__init__.py
+./client.py
+./setup.py
+cesdh.egg-info/PKG-INFO
+cesdh.egg-info/SOURCES.txt
+cesdh.egg-info/dependency_links.txt
+cesdh.egg-info/requires.txt
+cesdh.egg-info/top_level.txt
