@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-quickstart.py — your first five minutes with the Energy Systems Data Hub.
+quickstart.py - your first five minutes with the Energy Systems Data Hub.
 
 Upload a file, find it, get it back, prove the bytes survived. That is the whole
-platform in one screen. Everything else — scenarios, lineage, multi-researcher
-handoffs — is elaboration on these four calls.
+platform in one screen. Everything else - scenarios, lineage, multi-researcher
+handoffs - is elaboration on these four calls.
 
     docker compose up -d          # or: make up
     python examples_cesdh/quickstart.py
@@ -20,16 +20,18 @@ from pathlib import Path
 
 import cesdh
 
-REPOSITORY = "quickstart"          # your project; created on first upload
-OWNER = "me"                       # no spaces (it becomes a PROV agent IRI)
+REPOSITORY = "quickstart"  # your project; created on first upload
+OWNER = "me"  # no spaces (it becomes a PROV agent IRI)
 
 # ── A tiny CSV to stand in for your data ─────────────────────────────────────
 workdir = Path(tempfile.mkdtemp())
 sample = workdir / "hourly_demand.csv"
-sample.write_text("timestamp,demand_kw\n2024-01-01T00:00:00Z,3.4\n2024-01-01T01:00:00Z,2.9\n")
+sample.write_text(
+    "timestamp,demand_kw\n2024-01-01T00:00:00Z,3.4\n2024-01-01T01:00:00Z,2.9\n"
+)
 
 # ── 1. Upload ────────────────────────────────────────────────────────────────
-# force_tier="generic" says "this is raw data, not a CESDM model" — skip schema
+# force_tier="generic" says "this is raw data, not a CESDM model" - skip schema
 # validation. dcat_metadata is what makes it findable later.
 result = cesdh.upload_raw(
     str(sample),
@@ -38,9 +40,13 @@ result = cesdh.upload_raw(
     branch="main",
     description="Quickstart sample: two hours of household demand",
     force_tier="generic",
-    force=True,                    # safe to re-run this script
-    dcat_metadata={"carrier": "electricity", "unit": "kW",
-                   "temporal_resolution": "PT1H", "spatial_coverage": "CH"},
+    force=True,  # safe to re-run this script
+    dcat_metadata={
+        "carrier": "electricity",
+        "unit": "kW",
+        "temporal_resolution": "PT1H",
+        "spatial_coverage": "CH",
+    },
 )
 dataset_id = result["dataset_id"]
 print(f"1. uploaded   {sample.name} -> {dataset_id}")
@@ -72,8 +78,10 @@ print(f"3. downloaded {len(frame)} row(s) into a DataFrame")
 # ── 4. Prove nothing changed ─────────────────────────────────────────────────
 copy = workdir / "roundtrip.csv"
 cesdh.download_to_file(dataset_id, destination=str(copy), repository=REPOSITORY)
-same = hashlib.sha256(sample.read_bytes()).hexdigest() == \
-       hashlib.sha256(copy.read_bytes()).hexdigest()
+same = (
+    hashlib.sha256(sample.read_bytes()).hexdigest()
+    == hashlib.sha256(copy.read_bytes()).hexdigest()
+)
 print(f"4. verified   sha256 round-trip: {'identical' if same else 'MISMATCH'}")
 
 print("\nThat's it. The file is versioned in LakeFS, catalogued in Fuseki,")

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-raw_data_hub_lifecycle.py — raw time-series lifecycle on the Energy Systems Data Hub
+raw_data_hub_lifecycle.py - raw time-series lifecycle on the Energy Systems Data Hub
 =====================================================================================
 
 Researchers usually have raw profiles long before they have a CESDM system model:
 an irradiation series from Zenodo, a national generation curve from OPSD, a load
 profile from a Dataverse deposit. This example shows the full ESDH lifecycle for
-that raw material — stage, upload, annotate, search, fetch — *without* building a
+that raw material - stage, upload, annotate, search, fetch - *without* building a
 CESDM model first.
 
 Four steps, mirroring how the data actually moves:
@@ -30,7 +30,7 @@ What you'll see
 ---------------
     * a staging report per dataset, naming its true origin (live fetch or fallback)
     * an upload line per file with its dataset_id
-    * two catalog searches — one deterministic, one natural-language
+    * two catalog searches - one deterministic, one natural-language
     * a SHA-256 round-trip check on the downloaded file
     * a timing + verification summary
 
@@ -39,7 +39,7 @@ Data honesty
 Live sources are real and are fetched over their public APIs. When a source is
 unreachable, rate-limited, or serves nothing usable under the size cap, the slot
 falls back to a deterministic synthetic profile. Either way the true origin is
-recorded in the CSV header, in the DCAT description, and in the final summary —
+recorded in the CSV header, in the DCAT description, and in the final summary -
 the catalog never claims a synthetic series came from Zenodo.
 
 Filenames are fixed slot names. Where a live source covers a different period
@@ -57,10 +57,11 @@ import math
 import os
 import random
 import time
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
 import requests
 
@@ -87,12 +88,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 class Config:
     """Endpoints, identity and I/O locations. All overridable by environment."""
 
-    gateway_url: str = os.environ.get("CESDH_DATA_HUB_ENDPOINT", "http://localhost:8080")
+    gateway_url: str = os.environ.get(
+        "CESDH_DATA_HUB_ENDPOINT", "http://localhost:8080"
+    )
     lakefs_url: str = os.environ.get("LAKEFS_URL", "http://localhost:8000")
 
     # Bucket-safe: lowercase alphanumeric + hyphens (gateway rejects anything else).
     repository: str = os.environ.get("RAW_HUB_REPOSITORY", "raw-energy-timeseries")
-    # LakeFS branch ids accept letters, digits, underscores and dashes only —
+    # LakeFS branch ids accept letters, digits, underscores and dashes only -
     # "dev/2024-update" is rejected by LakeFS itself, not by this platform.
     branch: str = os.environ.get("RAW_HUB_BRANCH", "dev-2024-update")
     owner: str = os.environ.get("RAW_HUB_OWNER", "FEN-team")
@@ -105,12 +108,16 @@ class Config:
     # complete line. This is the "selective stream" the comparison table claims.
     max_fetch_bytes: int = int(os.environ.get("RAW_HUB_MAX_BYTES", str(1_500_000)))
     http_timeout: int = int(os.environ.get("RAW_HUB_HTTP_TIMEOUT", "30"))
-    offline: bool = os.environ.get("RAW_HUB_OFFLINE", "").strip() not in ("", "0", "false")
+    offline: bool = os.environ.get("RAW_HUB_OFFLINE", "").strip() not in (
+        "",
+        "0",
+        "false",
+    )
     nl_search_timeout: int = int(os.environ.get("RAW_HUB_NL_TIMEOUT", "180"))
 
 
 def say(message: str = "") -> None:
-    """Single output channel — plain stdout, flushed so piping stays ordered."""
+    """Single output channel - plain stdout, flushed so piping stays ordered."""
     print(message, flush=True)
 
 
@@ -131,7 +138,7 @@ def human_bytes(n: int) -> str:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Dataset descriptors — the DCAT facts we intend to publish
+# Dataset descriptors - the DCAT facts we intend to publish
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -148,15 +155,15 @@ class RawDataset:
     title: str
     carrier: str
     units: str
-    temporal_resolution: str          # ISO-8601 duration, e.g. PT1H
-    country: str                      # ISO-3166 alpha-2
-    spatial_coverage: str             # full name — becomes the searchable keyword
+    temporal_resolution: str  # ISO-8601 duration, e.g. PT1H
+    country: str  # ISO-3166 alpha-2
+    spatial_coverage: str  # full name - becomes the searchable keyword
     licence: str
     source_label: str
     value_column: str
 
     # Filled during staging
-    path: Optional[Path] = None
+    path: Path | None = None
     rows: int = 0
     observed_period: str = "unknown"
     provenance: str = "pending"
@@ -169,7 +176,7 @@ class RawDataset:
         Since the catalog gained first-class predicates for carrier, units,
         resolution and licence (see dcat_metadata()), this string no longer has
         to carry them for querying. The `key: value` pairs are kept because they
-        remain the most readable one-line summary in a listing — but searches
+        remain the most readable one-line summary in a listing - but searches
         should filter on the predicates, not on this text.
         """
         return " · ".join(
@@ -216,7 +223,7 @@ class RawDataset:
         """Metadata the gateway turns into dcat:keyword tags.
 
         geographic_region is tokenised by the catalog, so "Switzerland" becomes
-        the keyword "switzerland" — that is what makes country filtering work.
+        the keyword "switzerland" - that is what makes country filtering work.
         target_year is deliberately omitted: the slot names say 2024 but a live
         source may cover another period, and asserting a year we have not
         observed would put a false fact in the catalog.
@@ -265,7 +272,7 @@ DATASETS: list[RawDataset] = [
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# PART 1a — Open-data fetchers (Zenodo / OPSD / Dataverse) with offline fallback
+# PART 1a - Open-data fetchers (Zenodo / OPSD / Dataverse) with offline fallback
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -273,7 +280,7 @@ class FetchError(RuntimeError):
     """A live source could not supply usable data; the caller falls back."""
 
 
-def _stream_capped(url: str, cfg: Config, *, cap: Optional[int] = None) -> str:
+def _stream_capped(url: str, cfg: Config, *, cap: int | None = None) -> str:
     """GET `url`, stopping after `cap` bytes, truncated at the last complete line.
 
     Large open-data CSVs are streamed rather than downloaded whole: we want a few
@@ -309,7 +316,7 @@ def _parse_two_columns(
     if not reader.fieldnames:
         raise FetchError("no CSV header")
 
-    def _find(candidates: tuple[str, ...]) -> Optional[str]:
+    def _find(candidates: tuple[str, ...]) -> str | None:
         for field_name in reader.fieldnames or []:
             low = (field_name or "").lower()
             if any(c in low for c in candidates):
@@ -402,12 +409,18 @@ def fetch_zenodo(cfg: Config) -> tuple[list[tuple[str, float]], str]:
     candidates: list[tuple[int, str, str, str]] = []
     for hit in search.json().get("hits", {}).get("hits", []):
         record_id = str(hit.get("id"))
-        licence = ((hit.get("metadata") or {}).get("license") or {}).get("id", "unknown")
+        licence = ((hit.get("metadata") or {}).get("license") or {}).get(
+            "id", "unknown"
+        )
         for entry in hit.get("files", []) or []:
             key = str(entry.get("key", ""))
             size = int(entry.get("size") or 0)
             link = (entry.get("links") or {}).get("self", "")
-            if key.lower().endswith(".csv") and 0 < size <= cfg.max_fetch_bytes and link:
+            if (
+                key.lower().endswith(".csv")
+                and 0 < size <= cfg.max_fetch_bytes
+                and link
+            ):
                 candidates.append((size, link, record_id, licence))
     if not candidates:
         raise FetchError("no Zenodo CSV under the size cap")
@@ -432,8 +445,8 @@ def fetch_zenodo(cfg: Config) -> tuple[list[tuple[str, float]], str]:
 def fetch_opsd(cfg: Config) -> tuple[list[tuple[str, float]], str]:
     """Stream German onshore wind actuals from the OPSD time-series package.
 
-    The resource list is read from the package's datapackage.json — the portal's
-    own machine-readable index — then the CSV is byte-capped mid-stream.
+    The resource list is read from the package's datapackage.json - the portal's
+    own machine-readable index - then the CSV is byte-capped mid-stream.
     """
     base = "https://data.open-power-system-data.org/time_series/2020-10-06"
     manifest = requests.get(f"{base}/datapackage.json", timeout=cfg.http_timeout)
@@ -461,9 +474,11 @@ def fetch_opsd(cfg: Config) -> tuple[list[tuple[str, float]], str]:
 def fetch_dataverse(cfg: Config) -> tuple[list[tuple[str, float]], str]:
     """Resolve a load-profile CSV through the Harvard Dataverse search API."""
     items: list[dict] = []
-    for phrase in ("household electricity load profile",
-                   "residential load profile hourly csv",
-                   "electricity demand time series"):
+    for phrase in (
+        "household electricity load profile",
+        "residential load profile hourly csv",
+        "electricity demand time series",
+    ):
         try:
             search = requests.get(
                 "https://dataverse.harvard.edu/api/search",
@@ -505,7 +520,9 @@ def fetch_dataverse(cfg: Config) -> tuple[list[tuple[str, float]], str]:
 # fail. Chains exist because open portals are not uniformly reliable: Zenodo's
 # search can return records whose CSVs are not time series, so the solar slot
 # falls through to PVGIS, a key-free API that always answers.
-FETCH_CHAINS: dict[str, list[Callable[[Config], tuple[list[tuple[str, float]], str]]]] = {
+FETCH_CHAINS: dict[
+    str, list[Callable[[Config], tuple[list[tuple[str, float]], str]]]
+] = {
     "zenodo": [fetch_zenodo, fetch_pvgis],
     "opsd": [fetch_opsd],
     "dataverse": [fetch_dataverse],
@@ -536,15 +553,15 @@ def _synthetic(dataset: RawDataset, hours: int = 8_760) -> list[tuple[str, float
         if dataset.carrier == "solar":
             daylight = math.sin(math.pi * (hour_of_day - 6) / 12.0)
             value = max(0.0, 950 * daylight * (0.55 + 0.45 * season))
-            value *= rng.uniform(0.55, 1.0)                       # cloud cover
+            value *= rng.uniform(0.55, 1.0)  # cloud cover
         elif dataset.carrier == "wind":
-            base = 14_000 + 9_000 * -season                       # windier in winter
+            base = 14_000 + 9_000 * -season  # windier in winter
             value = max(0.0, base * rng.betavariate(2.0, 2.4) * 2.0)
         else:  # residential electricity
             morning = math.exp(-((hour_of_day - 7.5) ** 2) / 4.0)
             evening = math.exp(-((hour_of_day - 19.5) ** 2) / 5.0)
             value = 0.25 + 1.5 * morning + 2.4 * evening
-            value *= 1.0 + 0.18 * -season                          # winter heating
+            value *= 1.0 + 0.18 * -season  # winter heating
             value *= rng.uniform(0.85, 1.15)
 
         out.append((moment.strftime("%Y-%m-%dT%H:%M:%SZ"), round(value, 3)))
@@ -552,7 +569,7 @@ def _synthetic(dataset: RawDataset, hours: int = 8_760) -> list[tuple[str, float
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# PART 1b — Stage the datasets into ./data/raw_staging/
+# PART 1b - Stage the datasets into ./data/raw_staging/
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -603,7 +620,9 @@ def stage_datasets(cfg: Config) -> list[RawDataset]:
                 except (FetchError, requests.RequestException, ValueError) as exc:
                     last_error = f"{name}: {exc}"
                     logger.info("Live fetch failed (%s)", name, exc_info=True)
-                    say(f"  retry    {dataset.filename:38s} {name} failed: {str(exc)[:46]}")
+                    say(
+                        f"  retry    {dataset.filename:38s} {name} failed: {str(exc)[:46]}"
+                    )
             if not rows:
                 dataset.provenance = f"synthetic-fallback ({last_error[:60]})"
 
@@ -622,12 +641,12 @@ def stage_datasets(cfg: Config) -> list[RawDataset]:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# STEP 1 — Repository and research branch
+# STEP 1 - Repository and research branch
 # ═════════════════════════════════════════════════════════════════════════════
 
 
-def _status_code(exc: Exception) -> Optional[int]:
-    """HTTP status behind an SDK error, or None — read without importing the
+def _status_code(exc: Exception) -> int | None:
+    """HTTP status behind an SDK error, or None - read without importing the
     transport, so this example stays on the documented SDK surface."""
     return getattr(getattr(exc, "response", None), "status_code", None)
 
@@ -644,32 +663,32 @@ def ensure_repository_and_branch(client: CESDHClient, cfg: Config) -> None:
         say(f"  created repository '{cfg.repository}' (+ its MinIO bucket)")
     except Exception as exc:
         if _status_code(exc) == 409:
-            say(f"  repository '{cfg.repository}' already exists — reusing")
+            say(f"  repository '{cfg.repository}' already exists - reusing")
         else:
             logger.exception("Repository pre-creation failed")
             say(f"  !! could not pre-create repository: {exc}")
-            say("     continuing — the first upload autoprovisions it")
+            say("     continuing - the first upload autoprovisions it")
 
     try:
         head = client.create_branch(cfg.branch, source="main").get("head", "")
         say(f"  created branch '{cfg.branch}' at {str(head)[:12]}...")
     except Exception as exc:
         if _status_code(exc) == 409:
-            say(f"  branch '{cfg.branch}' already exists — reusing")
+            say(f"  branch '{cfg.branch}' already exists - reusing")
         else:
             logger.exception("Branch pre-creation failed")
             say(f"  !! could not pre-create branch: {exc}")
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# STEP 2 — Upload with DCAT annotation
+# STEP 2 - Upload with DCAT annotation
 # ═════════════════════════════════════════════════════════════════════════════
 
 
 @dataclass
 class UploadOutcome:
     dataset: RawDataset
-    dataset_id: Optional[str] = None
+    dataset_id: str | None = None
     status: str = "pending"
     detail: str = ""
 
@@ -696,11 +715,11 @@ def upload_datasets(
                 # Raw measurements are not CESDM system models: Tier 1 stores the
                 # bytes and skips schema validation instead of failing them.
                 force_tier="generic",
-                # Becomes dcat:keyword — this is what country filtering matches.
+                # Becomes dcat:keyword - this is what country filtering matches.
                 scenario_metadata=dataset.scenario_metadata(),
-                # First-class DCAT/QUDT predicates — exact, typed, queryable.
+                # First-class DCAT/QUDT predicates - exact, typed, queryable.
                 dcat_metadata=dataset.dcat_metadata(),
-                force=True,           # re-runs supersede rather than collide
+                force=True,  # re-runs supersede rather than collide
                 run_id=run_id,
                 commit_message=f"{run_id}: stage {dataset.filename} ({dataset.provenance})",
             )
@@ -728,7 +747,7 @@ def upload_datasets(
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# STEP 3 — Programmatic search over DCAT attributes
+# STEP 3 - Programmatic search over DCAT attributes
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -737,8 +756,8 @@ def search_catalog(
 ) -> list[dict[str, Any]]:
     """Find datasets matching country AND carrier, deterministically.
 
-    Both filters are exact equality on typed predicates — energy:energyCarrier
-    and dcterms:spatial — rather than substring matching on free text. That
+    Both filters are exact equality on typed predicates - energy:energyCarrier
+    and dcterms:spatial - rather than substring matching on free text. That
     removes the old failure mode where a description merely *mentioning* solar
     matched a query for solar datasets.
 
@@ -783,9 +802,12 @@ def natural_language_search(client: CESDHClient, cfg: Config, question: str) -> 
     """
     say(f"  NL query: {question!r}")
     try:
-        hits = client.search(question, limit=5, timeout=cfg.nl_search_timeout).get(
-            "results", []
-        ) or []
+        hits = (
+            client.search(question, limit=5, timeout=cfg.nl_search_timeout).get(
+                "results", []
+            )
+            or []
+        )
         say(f"    {len(hits)} record(s):")
         for hit in hits:
             say(f"      - {hit.get('title') or hit.get('dataset')}")
@@ -797,7 +819,7 @@ def natural_language_search(client: CESDHClient, cfg: Config, question: str) -> 
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# STEP 4 — Fetch back and verify
+# STEP 4 - Fetch back and verify
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -837,51 +859,59 @@ def main() -> int:
     timings: dict[str, float] = {}
     t_total = time.perf_counter()
 
-    banner("ESDH raw data lifecycle — setup")
+    banner("ESDH raw data lifecycle - setup")
     say(f"  gateway     {cfg.gateway_url}")
     say(f"  repository  {cfg.repository}")
     say(f"  branch      {cfg.branch}")
     say(f"  staging     {cfg.staging_dir.relative_to(REPO_ROOT)}")
     say(f"  downloads   {cfg.download_dir.relative_to(REPO_ROOT)}")
-    say(f"  mode        {'OFFLINE (synthetic only)' if cfg.offline else 'live fetch'}"
-        f", cap {human_bytes(cfg.max_fetch_bytes)}/source")
+    say(
+        f"  mode        {'OFFLINE (synthetic only)' if cfg.offline else 'live fetch'}"
+        f", cap {human_bytes(cfg.max_fetch_bytes)}/source"
+    )
 
-    banner("PART 1 — Stage open datasets")
+    banner("PART 1 - Stage open datasets")
     t0 = time.perf_counter()
     datasets = stage_datasets(cfg)
     timings["stage"] = time.perf_counter() - t0
     for dataset in datasets:
-        say(f"  {dataset.filename:38s} {dataset.rows:>6,} rows  {dataset.provenance[:44]}")
+        say(
+            f"  {dataset.filename:38s} {dataset.rows:>6,} rows  {dataset.provenance[:44]}"
+        )
 
     client = CESDHClient(
-        repository=cfg.repository, gateway_url=cfg.gateway_url, lakefs_url=cfg.lakefs_url
+        repository=cfg.repository,
+        gateway_url=cfg.gateway_url,
+        lakefs_url=cfg.lakefs_url,
     )
 
-    banner("STEP 1 — Upload & store: repository and research branch")
+    banner("STEP 1 - Upload & store: repository and research branch")
     t0 = time.perf_counter()
     ensure_repository_and_branch(client, cfg)
     timings["setup"] = time.perf_counter() - t0
 
-    banner("STEP 2 — Upload with DCAT annotation")
+    banner("STEP 2 - Upload with DCAT annotation")
     run_id = f"raw_hub_{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
     t0 = time.perf_counter()
     outcomes = upload_datasets(client, cfg, datasets, run_id)
     timings["upload"] = time.perf_counter() - t0
     uploaded = [o for o in outcomes if o.ok]
     if not uploaded:
-        say("  !! nothing was stored — cannot search or fetch. Is the stack up?")
+        say("  !! nothing was stored - cannot search or fetch. Is the stack up?")
         return 1
-    say(f"  DCAT description attached to each dataset, e.g.:")
+    say("  DCAT description attached to each dataset, e.g.:")
     say(f"    {uploaded[0].dataset.dcat_description()[:110]}...")
 
-    banner("STEP 3 — Programmatic search over the DCAT catalog")
+    banner("STEP 3 - Programmatic search over the DCAT catalog")
     t0 = time.perf_counter()
     say("  deterministic query: country = CH  AND  carrier = solar")
     hits = search_catalog(client, cfg, "CH", "solar")
     say(f"    {len(hits)} hit(s):")
     for hit in hits:
-        say(f"      - {hit.get('title', '')[:52]}  "
-            f"[{hit.get('carrier','?')} · {hit.get('unit','?')} · {hit.get('resolution','?')}]")
+        say(
+            f"      - {hit.get('title', '')[:52]}  "
+            f"[{hit.get('carrier', '?')} · {hit.get('unit', '?')} · {hit.get('resolution', '?')}]"
+        )
 
     say("")
     say("  control query: country = DE  AND  carrier = wind")
@@ -894,18 +924,21 @@ def main() -> int:
     say(f"    {len(none_hits)} hit(s)")
 
     say("")
-    nl_hits = natural_language_search(client, cfg, "solar irradiation datasets for Switzerland")
+    nl_hits = natural_language_search(
+        client, cfg, "solar irradiation datasets for Switzerland"
+    )
     timings["search"] = time.perf_counter() - t0
 
-    banner("STEP 4 — Fetch a selected dataset back")
+    banner("STEP 4 - Fetch a selected dataset back")
     t0 = time.perf_counter()
     if hits:
         chosen_id = hits[0]["dataset_id"]
         chosen = next(
-            (o.dataset for o in uploaded if o.dataset_id == chosen_id), uploaded[0].dataset
+            (o.dataset for o in uploaded if o.dataset_id == chosen_id),
+            uploaded[0].dataset,
         )
     else:
-        say("  search returned nothing — falling back to the first upload")
+        say("  search returned nothing - falling back to the first upload")
         chosen_id, chosen = uploaded[0].dataset_id or "", uploaded[0].dataset
     say(f"  selected {chosen.filename} ({chosen_id})")
     round_trip_ok = download_and_verify(client, cfg, chosen_id, chosen)
@@ -920,7 +953,10 @@ def main() -> int:
     rows = [
         ("repository", cfg.repository),
         ("branch", cfg.branch),
-        ("datasets staged", f"{len(datasets)} ({live} live-fetched, {len(datasets)-live} synthetic)"),
+        (
+            "datasets staged",
+            f"{len(datasets)} ({live} live-fetched, {len(datasets) - live} synthetic)",
+        ),
         ("time-series rows", f"{total_rows:,}"),
         ("bytes staged", f"{total_bytes:,} ({human_bytes(total_bytes)})"),
         ("uploaded", f"{len(uploaded)} / {len(outcomes)}"),
@@ -928,7 +964,7 @@ def main() -> int:
         ("search DE+wind", f"{len(de_hits)} hit(s)"),
         ("search DE+solar", f"{len(none_hits)} hit(s) (negative control)"),
         ("NL search", f"{nl_hits} hit(s)"),
-        ("round-trip SHA-256", "OK — lossless" if round_trip_ok else "FAILED"),
+        ("round-trip SHA-256", "OK - lossless" if round_trip_ok else "FAILED"),
     ]
     width = max(len(k) for k, _ in rows)
     for key, value in rows:
@@ -945,7 +981,9 @@ def main() -> int:
     for dataset in datasets:
         say(f"    {dataset.filename:38s} {dataset.provenance}")
 
-    checks_ok = bool(uploaded) and round_trip_ok and len(hits) >= 1 and len(none_hits) == 0
+    checks_ok = (
+        bool(uploaded) and round_trip_ok and len(hits) >= 1 and len(none_hits) == 0
+    )
     say("")
     say(f"  verification: {'ALL CHECKS PASSED' if checks_ok else 'SOME CHECKS FAILED'}")
     return 0 if checks_ok else 1

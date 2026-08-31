@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Which exact bytes produced Figure 3? — Energy Systems Data Hub</title>
+
+<!-- Fonts: Archivo (display) + Nunito (body) per the Swiss Modern system.
+     JetBrains Mono is used ONLY for content hashes and ref ids, where
+     character-level alignment is part of the meaning. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Nunito:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================================================
+   1. THEME TOKENS  —  change these to restyle the whole deck
+   =========================================================================== */
+:root{
+    /* Colours — Swiss Modern: pure white, pure black, one red accent */
+    --slide-bg:#ffffff;
+    --stage-bg:#141414;          /* letterbox surround, outside the 16:9 stage */
+    --ink:#000000;
+    --ink-soft:#4a4a4a;
+    --ink-dim:#7d7d7d;
+    --red:#ff3300;
+    --red-wash:#fff1ed;
+    --grid:rgba(0,0,0,.055);     /* the visible Swiss grid */
+    --hair:#000000;
+
+    /* Typography — authored at the 1920x1080 stage size */
+    --font-display:'Archivo',sans-serif;
+    --font-body:'Nunito',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+
+    /* Spacing — authored at the 1920x1080 stage size */
+    --pad-x:120px;
+    --grid-step:160px;
+
+    /* Motion */
+    --ease:cubic-bezier(.16,1,.3,1);
+    --dur:.62s;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ===========================================================================
+   2. MANDATORY FIXED-STAGE BASE (viewport-base.css, included in full)
+      Slides are authored at 1920x1080 and the WHOLE stage is scaled.
+      Never swap .slide with display:none/block — visibility/opacity only.
+   =========================================================================== */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000}
+@media print{
+    html,body{width:1920px;height:auto;overflow:visible;background:#fff}
+    .deck-viewport{position:static;overflow:visible;background:#fff}
+    .deck-stage{position:static;width:auto;height:auto;transform:none !important;background:none}
+    .slide{position:relative;display:block !important;visibility:visible !important;opacity:1 !important;pointer-events:auto !important;width:1920px;height:1080px;break-after:page;page-break-after:always}
+    .slide:last-child{break-after:auto;page-break-after:auto}
+    .deck-controls{display:none !important}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.2s !important}}
+
+/* ===========================================================================
+   3. REVEAL SYSTEM
+      Every animated element carries .reveal and an inline --d delay.
+      Transitions fire when the slide gains .visible, and reset on exit,
+      so each flowchart replays every time you land on its slide.
+   =========================================================================== */
+.reveal{opacity:0;transform:translateY(26px);
+    transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+    transition-delay:var(--d,0s)}
+.slide.visible .reveal{opacity:1;transform:none}
+
+.reveal-l{opacity:0;transform:translateX(-38px);
+    transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+    transition-delay:var(--d,0s)}
+.slide.visible .reveal-l{opacity:1;transform:none}
+
+/* Geometric block wipe — the Swiss Modern signature shape */
+.reveal-block{transform:scaleY(0);transform-origin:top;
+    transition:transform .6s var(--ease);transition-delay:var(--d,0s)}
+.slide.visible .reveal-block{transform:scaleY(1)}
+
+/* Horizontal rule wipe — never set the start transform inline, an inline
+   style outranks the .visible rule and the element stays collapsed. */
+.reveal-wipe-x{transform:scaleX(0);transform-origin:left;
+    transition:transform .6s var(--ease);transition-delay:var(--d,0s)}
+.slide.visible .reveal-wipe-x{transform:scaleX(1)}
+
+/* ===========================================================================
+   4. SLIDE FURNITURE — grid field, rules, headers, footers
+   =========================================================================== */
+.grid-field{position:absolute;inset:0;pointer-events:none;
+    background-image:
+        repeating-linear-gradient(to right,var(--grid) 0 1px,transparent 1px var(--grid-step)),
+        repeating-linear-gradient(to bottom,var(--grid) 0 1px,transparent 1px var(--grid-step))}
+
+.slide-head{position:absolute;left:var(--pad-x);top:88px;right:var(--pad-x);
+    display:flex;justify-content:space-between;align-items:baseline}
+.eyebrow{font-family:var(--font-body);font-weight:700;font-size:20px;
+    letter-spacing:.24em;text-transform:uppercase;color:var(--red)}
+.phase-mark{font-family:var(--font-display);font-weight:900;font-size:20px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--ink)}
+
+.slide-foot{position:absolute;left:var(--pad-x);right:var(--pad-x);bottom:74px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-family:var(--font-body);font-weight:600;font-size:18px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim)}
+.foot-rule{position:absolute;left:var(--pad-x);right:var(--pad-x);bottom:130px;height:2px;background:var(--hair)}
+
+h2.slide-title{font-family:var(--font-display);font-weight:800;font-size:78px;
+    line-height:1.0;letter-spacing:-.03em;color:var(--ink);text-wrap:balance}
+h2.slide-title em{font-style:normal;color:var(--red)}
+.deck{font-family:var(--font-body);font-size:29px;line-height:1.55;color:var(--ink-soft)}
+.mono{font-family:var(--font-mono);font-weight:500}
+
+/* ===========================================================================
+   5. SLIDE 1 — TITLE
+   =========================================================================== */
+/* Stops at the horizontal foot rule rather than running to the edge — a
+   T-junction, and it keeps clear of the footer text on the right. */
+.rule-v{position:absolute;top:0;bottom:130px;width:2px;background:var(--ink);left:1440px}
+.t-mark{position:absolute;left:var(--pad-x);top:96px;display:flex;align-items:baseline;gap:18px}
+.t-logo{font-family:var(--font-display);font-weight:900;font-size:30px;letter-spacing:.14em}
+.t-sub{font-family:var(--font-body);font-weight:600;font-size:19px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-dim)}
+.t-stamp{position:absolute;right:var(--pad-x);top:96px;font-family:var(--font-body);font-weight:700;font-size:19px;letter-spacing:.2em;text-transform:uppercase}
+.t-block{position:absolute;right:var(--pad-x);top:300px;width:280px;height:280px;background:var(--red)}
+.t-count{position:absolute;right:var(--pad-x);top:620px;width:280px;
+    font-family:var(--font-display);font-weight:800;font-size:22px;line-height:1.45}
+.t-count span{display:block;color:var(--red)}
+.t-head{position:absolute;left:var(--pad-x);top:300px;width:1200px}
+.t-head h1{font-family:var(--font-display);font-weight:800;font-size:118px;line-height:.94;
+    letter-spacing:-.035em;text-wrap:balance}
+.t-head h1 em{font-style:normal;color:var(--red)}
+.t-lead{margin-top:48px;font-family:var(--font-body);font-size:31px;line-height:1.5;
+    color:#2a2a2a;max-width:940px}
+
+/* ===========================================================================
+   6. CARD GRID — used on slides 2, 3 and 8
+   =========================================================================== */
+.cards{position:absolute;left:var(--pad-x);right:var(--pad-x);display:flex;gap:36px}
+.card{flex:1 1 0;min-width:0;border:2px solid var(--ink);padding:40px 34px;background:#fff;position:relative}
+.card-num{font-family:var(--font-display);font-weight:900;font-size:20px;color:var(--red);
+    letter-spacing:.1em;display:block;margin-bottom:22px}
+.card h3{font-family:var(--font-display);font-weight:800;font-size:34px;line-height:1.14;
+    letter-spacing:-.015em;margin-bottom:18px}
+.card p{font-family:var(--font-body);font-size:22px;line-height:1.52;color:var(--ink-soft)}
+.card.accent{background:var(--red);border-color:var(--red);color:#fff}
+.card.accent .card-num{color:#fff}
+.card.accent p{color:rgba(255,255,255,.94)}
+
+/* Red statement band — the "one claim" device */
+.band{position:absolute;left:var(--pad-x);right:var(--pad-x);background:var(--red);color:#fff;
+    padding:44px 52px;display:flex;align-items:center;gap:40px}
+.band-q{font-family:var(--font-display);font-weight:800;font-size:44px;line-height:1.14;
+    letter-spacing:-.02em;text-wrap:balance}
+.band-tag{font-family:var(--font-body);font-weight:700;font-size:17px;letter-spacing:.2em;
+    text-transform:uppercase;opacity:.85;white-space:nowrap;border-right:2px solid rgba(255,255,255,.5);
+    padding-right:40px}
+
+/* ===========================================================================
+   7. THE FLOWCHART COMPONENT  (slides 4, 5, 6)
+      Node -> labelled arrow -> node. Every arrow carries a label: an
+      unlabelled arrow would only say "related somehow".
+      Nodes and connector lines animate in sequence on slide entry.
+   =========================================================================== */
+.flow-fig{position:absolute;left:var(--pad-x);right:var(--pad-x)}
+.flow{display:flex;align-items:flex-start}
+
+.fnode{flex:1 1 0;min-width:0;border:2px solid var(--ink);background:#fff;
+    padding:26px 22px 22px;height:262px;position:relative}
+.fnum{font-family:var(--font-display);font-weight:900;font-size:19px;color:var(--red);
+    letter-spacing:.12em;display:block;margin-bottom:16px}
+.fnode h3{font-family:var(--font-display);font-weight:800;font-size:25px;line-height:1.16;
+    letter-spacing:-.012em;margin-bottom:12px}
+.fnode p{font-family:var(--font-body);font-size:17px;line-height:1.44;color:var(--ink-soft)}
+.fnode .mono{font-size:15px;color:var(--ink);word-break:break-all}
+
+/* Terminal node — where the phase lands */
+.fnode.terminal{background:var(--red);border-color:var(--red);color:#fff}
+.fnode.terminal .fnum{color:#fff}
+.fnode.terminal p{color:rgba(255,255,255,.94)}
+.fnode.terminal .mono{color:#fff}
+
+/* Connector: a line that draws left-to-right, a chevron, and a label */
+.farrow{flex:0 0 124px;height:262px;position:relative;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px}
+.fline{width:100%;height:2px;background:var(--ink);position:relative;
+    transform:scaleX(0);transform-origin:left;
+    transition:transform .5s var(--ease);transition-delay:var(--d,0s)}
+.slide.visible .fline{transform:scaleX(1)}
+.fline::after{content:'';position:absolute;right:-1px;top:-6px;
+    border-left:13px solid var(--ink);border-top:7px solid transparent;border-bottom:7px solid transparent}
+.flabel{margin-top:16px;font-family:var(--font-body);font-weight:700;font-size:14px;
+    line-height:1.35;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);text-align:center;
+    opacity:0;transition:opacity .45s ease;transition-delay:var(--d,0s)}
+.slide.visible .flabel{opacity:1}
+
+figcaption{margin-top:34px;font-family:var(--font-body);font-size:23px;line-height:1.5;
+    color:var(--ink);border-left:4px solid var(--red);padding-left:22px;max-width:1400px}
+figcaption b{font-weight:700}
+
+/* Callout strip beneath a flow — carries the "so what" */
+.callout{position:absolute;left:var(--pad-x);right:var(--pad-x);border:2px solid var(--ink);
+    display:flex;align-items:stretch}
+.callout-k{background:var(--ink);color:#fff;padding:26px 30px;display:flex;flex-direction:column;
+    justify-content:center;min-width:300px}
+.callout-k .big{font-family:var(--font-display);font-weight:900;font-size:46px;line-height:1;letter-spacing:-.02em}
+.callout-k .lbl{font-family:var(--font-body);font-weight:700;font-size:15px;letter-spacing:.18em;
+    text-transform:uppercase;color:rgba(255,255,255,.72);margin-top:10px}
+.callout-b{padding:26px 34px;display:flex;align-items:center;
+    font-family:var(--font-body);font-size:22px;line-height:1.5;color:var(--ink-soft)}
+.callout-b strong{color:var(--ink);font-weight:700}
+
+/* ===========================================================================
+   8. SLIDE 7 — VERIFICATION LADDER
+   =========================================================================== */
+.ladder{position:absolute;left:var(--pad-x);top:290px;width:1030px}
+.rung{display:flex;gap:30px;align-items:flex-start;padding:26px 0;border-bottom:2px solid rgba(0,0,0,.1)}
+.rung:last-child{border-bottom:none}
+.rung-n{font-family:var(--font-display);font-weight:900;font-size:30px;color:var(--red);
+    width:54px;flex:none;line-height:1.1}
+.rung-b h3{font-family:var(--font-display);font-weight:800;font-size:31px;line-height:1.18;
+    letter-spacing:-.014em;margin-bottom:8px}
+.rung-b p{font-family:var(--font-body);font-size:20px;line-height:1.5;color:var(--ink-soft)}
+
+/* Hash comparison panel */
+.hashpanel{position:absolute;right:var(--pad-x);top:290px;width:640px;
+    border:2px solid var(--ink);background:#fafafa;padding:38px 34px}
+.hp-title{font-family:var(--font-display);font-weight:800;font-size:25px;margin-bottom:26px;letter-spacing:-.01em}
+.hp-row{margin-bottom:22px}
+.hp-lbl{font-family:var(--font-body);font-weight:700;font-size:14px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px}
+.hp-val{font-family:var(--font-mono);font-weight:500;font-size:18px;color:var(--ink);word-break:break-all;line-height:1.5}
+.hp-verdict{margin-top:30px;background:var(--red);color:#fff;padding:20px 24px;
+    font-family:var(--font-display);font-weight:800;font-size:24px;letter-spacing:-.01em;
+    display:flex;align-items:center;gap:16px}
+.hp-verdict .tick{font-size:28px;line-height:1}
+
+
+/* ===========================================================================
+   8b. THREE-ARCHITECTURE PANELS  (slide 3)
+       Lake / Warehouse / Hub given equal weight — the claim is that ESDH
+       fills all three roles, so no panel is allowed to dominate.
+   =========================================================================== */
+.archs{position:absolute;left:var(--pad-x);right:var(--pad-x);display:flex;gap:36px;align-items:stretch}
+.arch{flex:1 1 0;min-width:0;border:2px solid var(--ink);background:#fff;display:flex;flex-direction:column}
+.arch-h{background:var(--ink);color:#fff;padding:20px 24px}
+.arch-h .role{font-family:var(--font-display);font-weight:900;font-size:21px;
+    letter-spacing:.16em;text-transform:uppercase}
+.arch-h .def{font-family:var(--font-body);font-style:italic;font-size:17px;line-height:1.42;
+    color:rgba(255,255,255,.74);margin-top:9px}
+.arch-b{padding:6px 24px 18px;flex:1 1 auto}
+.afeat{padding:15px 0;border-bottom:1px solid rgba(0,0,0,.12);
+    font-family:var(--font-body);font-size:19px;line-height:1.45;color:var(--ink-soft)}
+.afeat:last-child{border-bottom:none}
+.afeat strong{color:var(--ink);font-weight:700}
+
+/* ===========================================================================
+   8c. PER-RESEARCHER CALL LISTS  (slide 9)
+       Three columns, one per researcher, each listing the real SDK calls.
+   =========================================================================== */
+.rcols{position:absolute;left:var(--pad-x);right:var(--pad-x);display:flex;gap:36px}
+.rcol{flex:1 1 0;min-width:0}
+.rcol-h{border-top:4px solid var(--ink);padding-top:16px;margin-bottom:4px}
+.rcol-h .who{font-family:var(--font-body);font-weight:700;font-size:15px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--red);margin-bottom:7px}
+.rcol-h h3{font-family:var(--font-display);font-weight:800;font-size:29px;letter-spacing:-.015em}
+.call{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid rgba(0,0,0,.12)}
+.call:last-child{border-bottom:none}
+.call-n{flex:none;width:20px;padding-top:4px;font-family:var(--font-display);font-weight:900;
+    font-size:15px;color:var(--red)}
+.call-b code{display:block;font-family:var(--font-mono);font-weight:700;font-size:18px;
+    color:var(--ink);margin-bottom:3px;word-break:break-word}
+.call-b span{font-family:var(--font-body);font-size:16px;line-height:1.38;color:var(--ink-soft)}
+/* C's entry point: the one call that unlocks everything else */
+.call.lead .call-n{color:#fff;background:var(--red);width:20px;height:20px;border-radius:2px;
+    text-align:center;line-height:20px;padding-top:0;font-size:13px}
+
+
+/* ===========================================================================
+   8d. RUN-SUMMARY CONSOLE  (final slide)
+       The only high-density slide in the deck: it reproduces a real run,
+       so it is set as a console panel rather than as speaker slides.
+   =========================================================================== */
+.runwrap{position:absolute;left:var(--pad-x);right:var(--pad-x);display:flex;gap:40px;align-items:flex-start}
+.runpanel{flex:0 0 1040px;background:var(--ink);color:#fff;padding:28px 32px}
+.run-row{display:flex;gap:18px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.10)}
+.run-row:last-child{border-bottom:none}
+.run-k{flex:0 0 280px;font-family:var(--font-mono);font-size:16px;color:rgba(255,255,255,.48)}
+.run-v{font-family:var(--font-mono);font-size:16px;color:#fff;min-width:0;word-break:break-word}
+.run-v em{font-style:normal;font-weight:700;color:#ff6a45}
+
+.runside{flex:1 1 0;min-width:0}
+.no-h{font-family:var(--font-display);font-weight:900;font-size:19px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--red);margin-bottom:16px}
+.noitem{padding:14px 0;border-bottom:1px solid rgba(0,0,0,.12);
+    font-family:var(--font-body);font-size:19px;line-height:1.42;color:var(--ink-soft)}
+.noitem:last-of-type{border-bottom:none}
+.noitem strong{display:block;color:var(--ink);font-weight:700;margin-bottom:3px}
+.verdict{margin-top:26px;background:var(--red);color:#fff;padding:24px 28px}
+.verdict .big{font-family:var(--font-display);font-weight:900;font-size:37px;letter-spacing:-.015em;line-height:1}
+.verdict .sub{font-family:var(--font-mono);font-size:16px;margin-top:10px;color:rgba(255,255,255,.88)}
+
+
+/* ===========================================================================
+   8e. SCENARIO CHAIN  (slide 8)
+       One root, two deltas. The arrows carry `reference_scenario_id`, which
+       is the whole point: C points at B, not at the root.
+   =========================================================================== */
+.chain{position:absolute;left:var(--pad-x);right:var(--pad-x);display:flex;align-items:stretch}
+.cnode{flex:1 1 0;min-width:0;border:2px solid var(--ink);background:#fff;padding:20px 20px}
+.cnode.root{background:var(--ink);color:#fff}
+/* Researcher A's release is NOT a scenario — dashed and muted so it reads as
+   an input to the chain rather than a link in it. */
+.cnode.source{border-style:dashed;border-color:var(--ink-dim);background:#fafafa}
+.cnode.source .ctype{color:var(--ink-dim)}
+.ctype{font-family:var(--font-body);font-weight:700;font-size:14px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--red);margin-bottom:14px}
+.cnode.root .ctype{color:#ff8a66}
+.cid{font-family:var(--font-mono);font-weight:700;font-size:18px;line-height:1.32;
+    overflow-wrap:break-word;margin-bottom:14px}
+.cmeta div{font-family:var(--font-body);font-size:17px;line-height:1.44;color:var(--ink-soft);
+    padding:7px 0;border-bottom:1px solid rgba(0,0,0,.12)}
+.cmeta div:last-child{border-bottom:none}
+.cnode.root .cmeta div{color:rgba(255,255,255,.78);border-bottom-color:rgba(255,255,255,.16)}
+.chain-note{position:absolute;left:var(--pad-x);right:var(--pad-x);
+    font-family:var(--font-body);font-size:23px;line-height:1.5;color:var(--ink);
+    border-left:4px solid var(--red);padding-left:22px;max-width:1500px}
+.carrow{flex:0 0 116px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 10px}
+.cline{width:100%;height:2px;background:var(--red);position:relative;
+    transform:scaleX(0);transform-origin:left;transition:transform .55s var(--ease);transition-delay:var(--d,0s)}
+.cline::after{content:'';position:absolute;right:-1px;top:-6px;
+    border-left:13px solid var(--red);border-top:7px solid transparent;border-bottom:7px solid transparent}
+/* Dashed grey connector = a data binding, not a scenario reference. */
+.cline.data{background:repeating-linear-gradient(to right,var(--ink-dim) 0 8px,transparent 8px 16px)}
+.cline.data::after{border-left-color:var(--ink-dim)}
+.clabel{margin-top:14px;font-family:var(--font-mono);font-size:14px;line-height:1.4;
+    color:var(--ink-dim);text-align:center;opacity:0;transition:opacity .45s ease;transition-delay:var(--d,0s)}
+.slide.visible .cline{transform:scaleX(1)}
+.slide.visible .clabel{opacity:1}
+
+/* ===========================================================================
+   9. DECK CHROME — lives OUTSIDE the 1920x1080 stage
+   =========================================================================== */
+.progress{position:fixed;top:0;left:0;height:4px;background:var(--red);z-index:1001;
+    width:0;transition:width .35s var(--ease)}
+.deck-controls{display:flex;align-items:center;gap:18px;
+    background:rgba(20,20,20,.86);border:1px solid rgba(255,255,255,.16);
+    padding:9px 16px;border-radius:2px;backdrop-filter:blur(8px)}
+.deck-controls button{background:none;border:none;color:#fff;cursor:pointer;
+    font-family:var(--font-display);font-weight:700;font-size:16px;padding:5px 10px;line-height:1}
+.deck-controls button:hover{color:var(--red)}
+.deck-controls button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.counter{font-family:var(--font-mono);font-weight:500;font-size:14px;color:#fff;
+    letter-spacing:.1em;min-width:62px;text-align:center}
+
+/* Inline editing affordances */
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:16px;left:16px;z-index:10001;opacity:0;pointer-events:none;
+    transition:opacity .3s ease;background:rgba(20,20,20,.9);border:1px solid rgba(255,255,255,.2);
+    color:#fff;font-size:18px;padding:9px 12px;border-radius:2px;cursor:pointer;line-height:1}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+.edit-toggle.active{background:var(--red);border-color:var(--red)}
+.editing [contenteditable="true"]{outline:2px dashed var(--red);outline-offset:3px;cursor:text}
+.edit-hint{position:fixed;bottom:22px;left:22px;z-index:10001;display:none;
+    font-family:var(--font-mono);font-size:13px;color:#fff;background:rgba(20,20,20,.9);
+    padding:8px 12px;border-radius:2px}
+.editing .edit-hint{display:block}
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<!-- ======================= SLIDE 1 — WHICH EXACT BYTES PRODUCED FIGURE 3? ======================= -->
+<section class="slide title-slide active visible" data-title="Which exact bytes produced Figure 3?">
+    <div class="grid-field"></div>
+    <div class="rule-v"></div>
+
+    <div class="t-mark reveal" style="--d:.05s">
+        <span class="t-logo">ESDH</span>
+        <span class="t-sub">Energy Systems Data Hub</span>
+    </div>
+    <div class="t-stamp reveal" style="--d:.1s">2026</div>
+
+    <div class="t-block reveal-block" style="--d:.35s"></div>
+    <div class="t-count reveal" style="--d:.75s">
+        3 researchers<br>0 meetings<br><span>1 audit trail</span>
+    </div>
+
+    <div class="t-head">
+        <div class="eyebrow reveal" style="--d:.15s;position:static;margin-bottom:36px">Reproducibility, solved in practice</div>
+        <h1 class="reveal" style="--d:.25s">Which exact bytes produced <em>Figure&nbsp;3?</em></h1>
+        <p class="t-lead reveal" style="--d:.45s">A scientific handoff where every published result traces back to the raw data that made it — by content hash, not by trust.</p>
+    </div>
+
+    <div class="foot-rule reveal-wipe-x" style="--d:.6s"></div>
+    <div class="slide-foot reveal" style="--d:.7s">
+        <span>Curate &nbsp;→&nbsp; Model &nbsp;→&nbsp; Re-analyse &nbsp;→&nbsp; Verify</span>
+        <span>Raw-data release v1-0-0-raw-data</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 2 — WHAT IS ESDH? ======================= -->
+<section class="slide" data-title="What is ESDH?">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">The platform</span>
+        <span class="phase-mark">02</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:216px;width:1400px">
+        <h2 class="slide-title reveal" style="--d:.1s">Version control for <em>gigabytes</em>, not just code.</h2>
+        <p class="deck reveal" style="--d:.22s;margin-top:28px;max-width:1240px">ESDH stores research data the way Git stores source: branches, commits and tags — except branching a terabyte copies nothing.</p>
+    </div>
+
+    <div class="cards" style="top:520px">
+        <div class="card reveal" style="--d:.34s">
+            <span class="card-num">01</span>
+            <h3>Branch without copying</h3>
+            <p>Fork the entire dataset to try an idea. Branches are references, not duplicates — so experiments cost kilobytes, not terabytes.</p>
+        </div>
+        <div class="card reveal" style="--d:.46s">
+            <span class="card-num">02</span>
+            <h3>A catalogue that understands</h3>
+            <p>Every file is described semantically — what it measures, which carrier, whose scenario. You search by meaning, not by filename.</p>
+        </div>
+        <div class="card accent reveal" style="--d:.58s">
+            <span class="card-num">03</span>
+            <h3>Pinned by content hash</h3>
+            <p>Every dataset carries a SHA-256. Change one byte and the hash changes — so silent drift becomes impossible to hide.</p>
+        </div>
+    </div>
+
+    <div class="foot-rule"></div>
+    <div class="slide-foot">
+        <span>Publish once. Reference forever.</span>
+        <span>02 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 3 — WHAT ESDH ACTUALLY DOES ======================= -->
+<section class="slide" data-title="What ESDH actually does">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">The innovation</span>
+        <span class="phase-mark">03</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:190px;width:1560px">
+        <h2 class="slide-title reveal" style="--d:.08s">A lake, a warehouse, and a <em>hub.</em></h2>
+    </div>
+
+    <div class="archs" style="top:320px">
+        <div class="arch reveal" style="--d:.26s">
+            <div class="arch-h">
+                <div class="role">Data Lake</div>
+                <div class="def">Raw data kept in its native format, schema-on-read.</div>
+            </div>
+            <div class="arch-b">
+                <div class="afeat"><strong>Native formats, untouched.</strong> HDF5, CSV and YAML land in object storage exactly as deposited.</div>
+                <div class="afeat"><strong>No schema required.</strong> Generic assets ingest without validation errors or format tags.</div>
+                <div class="afeat"><strong>Branch, don&rsquo;t copy.</strong> Fork a terabyte for the cost of a pointer.</div>
+            </div>
+        </div>
+
+        <div class="arch reveal" style="--d:.4s">
+            <div class="arch-h">
+                <div class="role">Data Warehouse</div>
+                <div class="def">Structured, validated data optimised for query.</div>
+            </div>
+            <div class="arch-b">
+                <div class="afeat"><strong>Schema enforced on write.</strong> CESDM validation runs at upload, not months later.</div>
+                <div class="afeat"><strong>Classified on arrival.</strong> Structural fingerprinting assigns every file its tier automatically.</div>
+                <div class="afeat"><strong>Query-optimised.</strong> Every dataset answerable in SPARQL &mdash; or in plain English.</div>
+            </div>
+        </div>
+
+        <div class="arch reveal" style="--d:.54s">
+            <div class="arch-h">
+                <div class="role">Data Hub</div>
+                <div class="def">Integration and governance while data is in motion.</div>
+            </div>
+            <div class="arch-b">
+                <div class="afeat"><strong>One mediated gateway.</strong> Every read and write crosses it, across every project.</div>
+                <div class="afeat"><strong>Atomic or nothing.</strong> A failed metadata write rolls the stored bytes back.</div>
+                <div class="afeat"><strong>Provenance in flight.</strong> Content hashes and PROV-O lineage recorded as the work happens.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="band reveal" style="--d:.72s;top:782px">
+        <span class="band-tag">Semantic Lakehouse</span>
+        <span class="band-q">Most stacks run three systems. ESDH runs one.</span>
+    </div>
+
+    <div class="slide-foot">
+        <span>Lake economics &nbsp;·&nbsp; warehouse semantics &nbsp;·&nbsp; hub governance</span>
+        <span>03 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 4 — THE SCENARIO ======================= -->
+<section class="slide" data-title="The scenario">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">The cast</span>
+        <span class="phase-mark">04</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:210px;width:1400px">
+        <h2 class="slide-title reveal" style="--d:.1s">Three researchers. <em>No meetings.</em></h2>
+    </div>
+
+    <div class="cards" style="top:378px">
+        <div class="card reveal" style="--d:.26s">
+            <span class="card-num">Researcher A</span>
+            <h3>The Data Curator</h3>
+            <p>Gathers raw open profiles — solar, demand, hydro — and publishes them as an immutable, citable raw-data release.</p>
+        </div>
+        <div class="card reveal" style="--d:.38s">
+            <span class="card-num">Researcher B</span>
+            <h3>The Modeller</h3>
+            <p>Builds the CESDM baseline model from A's data, publishes it as the chain root, then commits a delta sub-scenario.</p>
+        </div>
+        <div class="card reveal" style="--d:.5s">
+            <span class="card-num">Researcher C</span>
+            <h3>The Re-analyst</h3>
+            <p>Finds B's published experiment in the catalogue and extends it. Has never spoken to A or B.</p>
+        </div>
+    </div>
+
+    <div class="band reveal" style="--d:.68s;top:772px">
+        <span class="band-tag">Six months later</span>
+        <span class="band-q">A reviewer asks: “Which exact bytes produced Figure 3?”</span>
+    </div>
+
+    <div class="slide-foot">
+        <span>The question every paper should be able to answer</span>
+        <span>04 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 5 — PHASE A — THE DATA CURATOR ======================= -->
+<section class="slide" data-title="Phase A — the data curator">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">Phase A &nbsp;·&nbsp; Researcher A</span>
+        <span class="phase-mark">05</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:190px;width:1500px">
+        <h2 class="slide-title reveal" style="--d:.08s">Publish the raw data <em>once.</em></h2>
+    </div>
+
+    <figure class="flow-fig" style="top:352px">
+        <div class="flow" role="img" aria-label="Phase A pipeline: three open profiles are staged, a repository is created, each file is uploaded with DCAT metadata and hashed, the successful uploads are collected as dataset identifiers, and the whole state is tagged as the immutable raw-data release v1-0-0-raw-data.">
+            <div class="fnode reveal" style="--d:.2s">
+                <span class="fnum">A1</span>
+                <h3>Stage the raw profiles</h3>
+                <p>Three open datasets: PVGIS solar, OPSD demand, Dataverse hydro.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:.42s"></span><span class="flabel" style="--d:.5s">into one project</span></div>
+
+            <div class="fnode reveal" style="--d:.56s">
+                <span class="fnum">A2</span>
+                <h3>Create the repository</h3>
+                <p class="mono">multi-researcher-demo</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:.78s"></span><span class="flabel" style="--d:.86s">upload to main</span></div>
+
+            <div class="fnode reveal" style="--d:.92s">
+                <span class="fnum">A3</span>
+                <h3>Attach DCAT metadata</h3>
+                <p>Carrier, units, rows, provenance — so the data is findable by meaning.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:1.14s"></span><span class="flabel" style="--d:1.22s">sha-256 each file</span></div>
+
+            <div class="fnode reveal" style="--d:1.28s">
+                <span class="fnum">A4</span>
+                <h3>Collect the dataset ids</h3>
+                <p>Each upload returns a stable id — the permanent address of those bytes.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:1.5s"></span><span class="flabel" style="--d:1.58s">freeze the bytes</span></div>
+
+            <div class="fnode terminal reveal" style="--d:1.64s">
+                <span class="fnum">A5</span>
+                <h3>Tag the raw-data release</h3>
+                <p class="mono">v1-0-0-raw-data</p>
+                <p style="margin-top:10px">A release of raw bytes &mdash; not a scenario.</p>
+            </div>
+        </div>
+        <figcaption class="reveal" style="--d:1.9s">A publishes a <b>raw-data release</b> — an immutable LakeFS tag. Nobody asks A for files again; they cite the release.</figcaption>
+    </figure>
+
+    <div class="callout reveal" style="--d:2.2s;top:768px">
+        <div class="callout-k">
+            <span class="big">1 tag</span>
+            <span class="lbl">Raw-data release</span>
+        </div>
+        <div class="callout-b"><span>Three files, three dataset ids, one immutable release tag. This is a <strong>release of raw data</strong> &mdash; the CESDM baseline scenario is a separate thing entirely.</span></div>
+    </div>
+
+    <div class="slide-foot">
+        <span>Phase A — Data Curator</span>
+        <span>05 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 6 — PHASE B — THE MODELLER ======================= -->
+<section class="slide" data-title="Phase B — the modeller">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">Phase B &nbsp;·&nbsp; Researcher B</span>
+        <span class="phase-mark">06</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:190px;width:1560px">
+        <h2 class="slide-title reveal" style="--d:.08s">Publish the root, then <em>commit the delta.</em></h2>
+    </div>
+
+    <figure class="flow-fig" style="top:352px">
+        <div class="flow" role="img" aria-label="Phase B pipeline: Researcher B branches off main, fetches A's datasets by identifier and verifies each SHA-256, publishes the CESDM baseline scenario baseline_ch_neighbours as the chain root, declares a sub-scenario delta whose reference_scenario_id names that root, and commits only the delta blueprint and a lineage manifest.">
+            <div class="fnode reveal" style="--d:.2s">
+                <span class="fnum">B1</span>
+                <h3>Branch off main</h3>
+                <p class="mono">experiment-ch-res-expansion-2030</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:.42s"></span><span class="flabel" style="--d:.5s">fetch by dataset id</span></div>
+
+            <div class="fnode reveal" style="--d:.56s">
+                <span class="fnum">B2</span>
+                <h3>Verify every input</h3>
+                <p>Re-compute SHA-256 on download. A mismatch stops the run.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:.78s"></span><span class="flabel" style="--d:.86s">build the CESDM model</span></div>
+
+            <div class="fnode reveal" style="--d:.92s">
+                <span class="fnum">B3</span>
+                <h3>Publish the chain root</h3>
+                <p class="mono">baseline_ch_neighbours</p>
+                <p style="margin-top:8px">Scenario type <em style="font-style:normal;font-weight:700">baseline</em>. 204 entities.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:1.14s"></span><span class="flabel" style="--d:1.22s">edit, then diff</span></div>
+
+            <div class="fnode reveal" style="--d:1.28s">
+                <span class="fnum">B4</span>
+                <h3>Declare the sub-scenario</h3>
+                <p>Its <em style="font-style:normal;font-weight:700">reference</em> is the root.</p>
+                <p style="margin-top:8px">+3 added &middot; 1 modified &middot; 0 deleted</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:1.5s"></span><span class="flabel" style="--d:1.58s">solve, then publish</span></div>
+
+            <div class="fnode terminal reveal" style="--d:1.64s">
+                <span class="fnum">B5</span>
+                <h3>Commit the delta</h3>
+                <p>Blueprint + manifest only. The full model is never uploaded.</p>
+            </div>
+        </div>
+        <figcaption class="reveal" style="--d:2.05s">The root is published <b>once</b>. Every experiment after it is a delta that names the root as its parent.</figcaption>
+    </figure>
+
+    <div class="callout reveal" style="--d:1.9s;top:768px">
+        <div class="callout-k">
+            <span class="big">3%</span>
+            <span class="lbl">Delta vs full model</span>
+        </div>
+        <div class="callout-b"><span>The sub-scenario stores <strong>2.0 KB</strong> of changes against a <strong>68.0 KB</strong> model &mdash; and still rebuilds all <strong>204 entities</strong> on read.</span></div>
+    </div>
+
+    <div class="slide-foot">
+        <span>Phase B &mdash; Modeller &amp; Analyst</span>
+        <span>06 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 7 — PHASE C — THE INDEPENDENT RE-ANALYST ======================= -->
+<section class="slide" data-title="Phase C — the independent re-analyst">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">Phase C &nbsp;·&nbsp; Researcher C</span>
+        <span class="phase-mark">07</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:190px;width:1560px">
+        <h2 class="slide-title reveal" style="--d:.08s">A delta <em>on top of a delta.</em></h2>
+    </div>
+
+    <figure class="flow-fig" style="top:352px">
+        <div class="flow" role="img" aria-label="Phase C pipeline: Researcher C discovers B's manifest in the catalogue, branches off B's branch, re-verifies every original input hash, builds a chained sub-scenario whose reference is itself a sub-scenario, and confirms the gateway reconstructs the full system through the chain.">
+            <div class="fnode reveal" style="--d:.2s">
+                <span class="fnum">C1</span>
+                <h3>Discover B's work</h3>
+                <p>C reads B's manifest from the catalogue. No email. No shared drive.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:.42s"></span><span class="flabel" style="--d:.5s">branch off B</span></div>
+
+            <div class="fnode reveal" style="--d:.56s">
+                <span class="fnum">C2</span>
+                <h3>Open a new branch</h3>
+                <p class="mono">reanalysis-c-storage-sensitivity</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:.78s"></span><span class="flabel" style="--d:.86s">trust, but verify</span></div>
+
+            <div class="fnode reveal" style="--d:.92s">
+                <span class="fnum">C3</span>
+                <h3>Re-verify A's inputs</h3>
+                <p>C independently re-hashes the original data before trusting anything B claimed.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:1.14s"></span><span class="flabel" style="--d:1.22s">extend the scenario</span></div>
+
+            <div class="fnode reveal" style="--d:1.28s">
+                <span class="fnum">C4</span>
+                <h3>Chain a second delta</h3>
+                <p class="mono">reference &rarr; sub_CH_RES_<br>expansion_2030</p>
+                <p style="margin-top:8px">B&rsquo;s sub-scenario, not the root.</p>
+            </div>
+            <div class="farrow"><span class="fline" style="--d:1.5s"></span><span class="flabel" style="--d:1.58s">inflate the chain</span></div>
+
+            <div class="fnode terminal reveal" style="--d:1.64s">
+                <span class="fnum">C5</span>
+                <h3>Full system rebuilt</h3>
+                <p>The gateway walks C → B → root and reconstructs 100+ entities.</p>
+            </div>
+        </div>
+        <figcaption class="reveal" style="--d:2.05s">This is what collaboration looks like when the platform, not the people, carries the context.</figcaption>
+    </figure>
+
+    <div class="callout reveal" style="--d:1.9s;top:768px">
+        <div class="callout-k">
+            <span class="big">Depth 2</span>
+            <span class="lbl">Chained sub-scenario</span>
+        </div>
+        <div class="callout-b"><span>C never spoke to A or B, never copied their data, and never had to trust their word. <strong>Everything C needed was discoverable, and everything C used was re-verified.</strong></span></div>
+    </div>
+
+    <div class="slide-foot">
+        <span>Phase C — Independent Re-analyst</span>
+        <span>07 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 8 — THE SCENARIO CHAIN ======================= -->
+<section class="slide" data-title="The scenario chain">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">The chain</span>
+        <span class="phase-mark">08</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:186px;width:1560px">
+        <h2 class="slide-title reveal" style="--d:.08s">One release. One root. <em>Two deltas.</em></h2>
+    </div>
+
+    <div class="chain" style="top:326px">
+        <div class="cnode source reveal" style="--d:.16s">
+            <div class="ctype">Raw-data release</div>
+            <div class="cid">v1-0-0-raw-data</div>
+            <div class="cmeta">
+                <div>Published by Researcher A</div>
+                <div>3 datasets &middot; DCAT &middot; SHA-256 pinned</div>
+                <div>Not a scenario &middot; a LakeFS tag</div>
+            </div>
+        </div>
+
+        <div class="carrow"><span class="cline data" style="--d:.4s"></span><span class="clabel" style="--d:.48s">bound as<br>Profile entities</span></div>
+
+        <div class="cnode root reveal" style="--d:.54s">
+            <div class="ctype">Baseline scenario</div>
+            <div class="cid">baseline_ch<wbr>_neighbours</div>
+            <div class="cmeta">
+                <div>Built &amp; published by Researcher B</div>
+                <div>204 entities &middot; 68.0 KB</div>
+                <div>Reference: none</div>
+                <div>This is the root of the chain</div>
+            </div>
+        </div>
+
+        <div class="carrow"><span class="cline" style="--d:.78s"></span><span class="clabel" style="--d:.86s">reference_<br>scenario_id</span></div>
+
+        <div class="cnode reveal" style="--d:.92s">
+            <div class="ctype">Subscenario</div>
+            <div class="cid">sub_CH_RES<wbr>_expansion_2030</div>
+            <div class="cmeta">
+                <div>Researcher B &mdash; same step</div>
+                <div>+3 added &middot; 1 modified &middot; 0 deleted</div>
+                <div>2.0 KB blueprint</div>
+                <div>Reference: the root</div>
+            </div>
+        </div>
+
+        <div class="carrow"><span class="cline" style="--d:1.16s"></span><span class="clabel" style="--d:1.24s">reference_<br>scenario_id</span></div>
+
+        <div class="cnode reveal" style="--d:1.3s">
+            <div class="ctype">Subscenario</div>
+            <div class="cid">sub_CH_storage<wbr>_sensitivity_2030</div>
+            <div class="cmeta">
+                <div>Published by Researcher C</div>
+                <div>+2 added &middot; 1 modified &middot; 2 deleted</div>
+                <div>1.4 KB blueprint</div>
+                <div>Reference: <strong style="color:var(--red)">B&rsquo;s sub-scenario</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="chain-note reveal" style="--d:1.5s;top:640px">A&rsquo;s release sits <b>outside</b> the scenario chain &mdash; three hash-pinned datasets, bound into the root as CESDM Profile entities. The root and the first delta are both Researcher B&rsquo;s work, from step B3.</div>
+
+    <div class="band reveal" style="--d:1.62s;top:772px">
+        <span class="band-tag">Chain depth 2</span>
+        <span class="band-q">C builds on B&rsquo;s sub-scenario &mdash; not on the root.</span>
+    </div>
+
+    <div class="slide-foot">
+        <span>C still records <span class="mono" style="text-transform:none;letter-spacing:0">baseline_scenario_id</span> &mdash; the gateway walks the chain down to it</span>
+        <span>08 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 9 — VERIFICATION — THE TRUST LAYER ======================= -->
+<section class="slide" data-title="Verification — the trust layer">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">The trust layer</span>
+        <span class="phase-mark">09</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:196px;width:1500px">
+        <h2 class="slide-title reveal" style="--d:.08s">Now answer the <em>reviewer.</em></h2>
+    </div>
+
+    <div class="ladder">
+        <div class="rung reveal" style="--d:.24s">
+            <span class="rung-n">01</span>
+            <div class="rung-b">
+                <h3>Fetch the published manifest</h3>
+                <p>One file. It is the entry point to the entire provenance chain.</p>
+            </div>
+        </div>
+        <div class="rung reveal" style="--d:.38s">
+            <span class="rung-n">02</span>
+            <div class="rung-b">
+                <h3>Read what it was built on</h3>
+                <p>It names the raw-data release <span class="mono">v1-0-0-raw-data</span> and the curator who published it.</p>
+            </div>
+        </div>
+        <div class="rung reveal" style="--d:.52s">
+            <span class="rung-n">03</span>
+            <div class="rung-b">
+                <h3>Re-download every input and re-hash it</h3>
+                <p>Each SHA-256 must still match the value recorded at publication time.</p>
+            </div>
+        </div>
+        <div class="rung reveal" style="--d:.66s">
+            <span class="rung-n">04</span>
+            <div class="rung-b">
+                <h3>Walk the recorded lineage</h3>
+                <p>The catalogue holds the derivation chain the gateway wrote as the work happened.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="hashpanel reveal" style="--d:.84s">
+        <div class="hp-title">One input, checked</div>
+        <div class="hp-row">
+            <div class="hp-lbl">Recorded in the manifest</div>
+            <div class="hp-val">a3f5c81d94b7e206fa48c3d7<br>e91b0524cc6d8f13ab72e459</div>
+        </div>
+        <div class="hp-row">
+            <div class="hp-lbl">Re-computed today</div>
+            <div class="hp-val">a3f5c81d94b7e206fa48c3d7<br>e91b0524cc6d8f13ab72e459</div>
+        </div>
+        <div class="hp-verdict">
+            <span class="tick">✓</span>
+            <span>Identical bytes. Figure 3 stands.</span>
+        </div>
+    </div>
+
+    <div class="slide-foot">
+        <span>No trust required — only arithmetic</span>
+        <span>09 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 10 — THE WORK, BY RESEARCHER ======================= -->
+<section class="slide" data-title="The work, by researcher">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">What it actually took</span>
+        <span class="phase-mark">10</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:186px;width:1560px">
+        <h2 class="slide-title reveal" style="--d:.08s">The whole study, in <em>eight functions.</em></h2>
+    </div>
+
+    <div class="rcols" style="top:316px">
+        <div class="rcol reveal" style="--d:.24s">
+            <div class="rcol-h">
+                <div class="who">Researcher A</div>
+                <h3>The Data Curator</h3>
+            </div>
+            <div class="call"><span class="call-n">1</span><div class="call-b"><code>create_repository()</code><span>Provision storage and catalogue</span></div></div>
+            <div class="call"><span class="call-n">2</span><div class="call-b"><code>upload_model() &times;3</code><span>Publish each profile with DCAT metadata</span></div></div>
+            <div class="call"><span class="call-n">3</span><div class="call-b"><code>create_tag()</code><span>Freeze the raw-data release</span></div></div>
+        </div>
+
+        <div class="rcol reveal" style="--d:.4s">
+            <div class="rcol-h">
+                <div class="who">Researcher B</div>
+                <h3>The Modeller</h3>
+            </div>
+            <div class="call"><span class="call-n">1</span><div class="call-b"><code>create_branch()</code><span>Fork main &mdash; copies nothing</span></div></div>
+            <div class="call"><span class="call-n">2</span><div class="call-b"><code>download_to_file() &times;3</code><span>Fetch by id, verify the hash</span></div></div>
+            <div class="call"><span class="call-n">3</span><div class="call-b"><code>declare_scenario() &times;2</code><span>Declare the root, then the delta</span></div></div>
+            <div class="call"><span class="call-n">4</span><div class="call-b"><code>upload_model() &times;3</code><span>Publish root, blueprint, manifest</span></div></div>
+            <div class="call"><span class="call-n">5</span><div class="call-b"><code>create_tag()</code><span>Tag the experiment</span></div></div>
+        </div>
+
+        <div class="rcol reveal" style="--d:.56s">
+            <div class="rcol-h">
+                <div class="who">Researcher C</div>
+                <h3>The Re-analyst</h3>
+            </div>
+            <div class="call lead"><span class="call-n">1</span><div class="call-b"><code>download_to_file()</code><span>Discover B&rsquo;s experiment in the catalogue</span></div></div>
+            <div class="call"><span class="call-n">2</span><div class="call-b"><code>create_branch()</code><span>Fork B&rsquo;s branch</span></div></div>
+            <div class="call"><span class="call-n">3</span><div class="call-b"><code>download_to_file() &times;3</code><span>Re-verify every input hash</span></div></div>
+            <div class="call"><span class="call-n">4</span><div class="call-b"><code>declare_scenario()</code><span>Chain a delta onto B&rsquo;s sub-scenario</span></div></div>
+            <div class="call"><span class="call-n">5</span><div class="call-b"><code>upload_model() &times;2</code><span>Publish blueprint + manifest</span></div></div>
+            <div class="call"><span class="call-n">6</span><div class="call-b"><code>get_system_nodes()</code><span>Confirm the chain inflates</span></div></div>
+        </div>
+    </div>
+
+    <div class="callout reveal" style="--d:.78s;top:836px">
+        <div class="callout-k">
+            <span class="big">1 read</span>
+            <span class="lbl">C&rsquo;s entry point</span>
+        </div>
+        <div class="callout-b"><span>One catalogue fetch returns experiment <strong>EXP-2030-CH-SOLAR-001</strong>, the raw-data release it was built on, and <strong>3 hash-pinned inputs</strong>. C needs nothing else to begin &mdash; no email, no shared drive.</span></div>
+    </div>
+
+    <div class="slide-foot">
+        <span>Plus <span class="mono" style="text-transform:none;letter-spacing:0">get_scenario_lineage()</span> for the reviewer &mdash; eight in total</span>
+        <span>10 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 11 — WHY ADOPT ESDH ======================= -->
+<section class="slide" data-title="Why adopt ESDH">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">What you get</span>
+        <span class="phase-mark">11</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:206px;width:1500px">
+        <h2 class="slide-title reveal" style="--d:.08s">Reproducible by <em>construction.</em></h2>
+        <p class="deck reveal" style="--d:.2s;margin-top:26px;max-width:1220px">Not reproducible because someone remembered to write it down — reproducible because the workflow could not have proceeded otherwise.</p>
+    </div>
+
+    <div class="cards" style="top:502px">
+        <div class="card reveal" style="--d:.34s">
+            <span class="card-num">01</span>
+            <h3>Collaborate without copying</h3>
+            <p>Branch a dataset instead of duplicating it. Storage stops scaling with the number of people who touch the data.</p>
+        </div>
+        <div class="card reveal" style="--d:.44s">
+            <span class="card-num">02</span>
+            <h3>Hand off without meetings</h3>
+            <p>The catalogue carries the context. New collaborators discover, verify and extend your work unaided.</p>
+        </div>
+        <div class="card reveal" style="--d:.54s">
+            <span class="card-num">03</span>
+            <h3>Answer the reviewer</h3>
+            <p>Every figure back-traces to hash-pinned inputs and a named raw-data release — months or years later.</p>
+        </div>
+        <div class="card accent reveal" style="--d:.64s">
+            <span class="card-num">Next</span>
+            <h3>Run it yourself</h3>
+            <p>The whole three-researcher handoff is one script against a local stack.</p>
+            <p class="mono" style="font-size:15px;margin-top:16px;color:#fff;word-break:break-all">examples_cesdh/<br>multi_researcher_cesdm_workflow.py</p>
+        </div>
+    </div>
+
+    <div class="foot-rule"></div>
+    <div class="slide-foot">
+        <span>Energy Systems Data Hub</span>
+        <span>11 / 12</span>
+    </div>
+</section>
+
+<!-- ======================= SLIDE 12 — THE ACTUAL RUN ======================= -->
+<section class="slide" data-title="The actual run">
+    <div class="grid-field"></div>
+    <div class="slide-head">
+        <span class="eyebrow">Evidence</span>
+        <span class="phase-mark">12</span>
+    </div>
+
+    <div style="position:absolute;left:var(--pad-x);top:186px;width:1560px">
+        <h2 class="slide-title reveal" style="--d:.08s">Not a mock-up. <em>The actual run.</em></h2>
+    </div>
+
+    <div class="runwrap" style="top:318px">
+        <div class="runpanel reveal" style="--d:.22s">
+            <div class="run-row"><span class="run-k">repository</span><span class="run-v">multi-researcher-demo</span></div>
+            <div class="run-row"><span class="run-k">raw release</span><span class="run-v">main @ v1-0-0-raw-data</span></div>
+            <div class="run-row"><span class="run-k">experiment</span><span class="run-v">experiment-ch-res-expansion-2030 @ exp-ch-solar-20260826-082636</span></div>
+            <div class="run-row"><span class="run-k">raw datasets published</span><span class="run-v">3 by researcher-a</span></div>
+            <div class="run-row"><span class="run-k">inputs re-fetched + verified</span><span class="run-v"><em>3/3</em></span></div>
+            <div class="run-row"><span class="run-k">scenario edits</span><span class="run-v">1 added, 1 modified</span></div>
+            <div class="run-row"><span class="run-k">profiles bound</span><span class="run-v">3</span></div>
+            <div class="run-row"><span class="run-k">delta blueprint</span><span class="run-v">2.0 KB vs 68.0 KB full model <em>(3%)</em></span></div>
+            <div class="run-row"><span class="run-k">artifacts committed by B</span><span class="run-v">2 (blueprint + manifest only)</span></div>
+            <div class="run-row"><span class="run-k">researcher C re-analysis</span><span class="run-v">reanalysis-c-storage-sensitivity</span></div>
+            <div class="run-row"><span class="run-k">C chain depth</span><span class="run-v">2 (delta on B&rsquo;s delta)</span></div>
+            <div class="run-row"><span class="run-k">C chained inflation</span><span class="run-v"><em>207 entities</em></span></div>
+            <div class="run-row"><span class="run-k">back-trace</span><span class="run-v"><em>OK</em> &mdash; every input hash re-verified</span></div>
+            <div class="run-row"><span class="run-k">elapsed</span><span class="run-v">12.2s</span></div>
+        </div>
+
+        <div class="runside">
+            <div class="no-h reveal" style="--d:.4s">Deliberately not uploaded</div>
+            <div class="noitem reveal" style="--d:.48s"><strong>The full modified model</strong>Reconstructable from baseline + delta.</div>
+            <div class="noitem reveal" style="--d:.56s"><strong>The fetched input copies</strong>Already in ESDH under A&rsquo;s dataset ids.</div>
+            <div class="noitem reveal" style="--d:.64s"><strong>Solver intermediates</strong>Regenerable from blueprint + solver version.</div>
+            <div class="verdict reveal" style="--d:.76s">
+                <div class="big">All checks passed</div>
+                <div class="sub">back-trace verified &middot; 12.2s</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="slide-foot">
+        <span class="mono" style="text-transform:none;letter-spacing:0">python examples_cesdh/multi_researcher_cesdm_workflow.py</span>
+        <span>12 / 12</span>
+    </div>
+</section>
+
+</main>
+</div>
+
+<!-- Deck chrome — outside the scaled stage -->
+<nav class="deck-controls" aria-label="Slide navigation">
+    <button id="prevBtn" aria-label="Previous slide">←</button>
+    <span class="counter" id="counter">01 / 12</span>
+    <button id="nextBtn" aria-label="Next slide">→</button>
+</nav>
+
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)" aria-label="Toggle inline edit mode">✏️</button>
+<div class="edit-hint">Edit mode — click any text to change it · Ctrl/Cmd+S saves · E exits</div>
+
+<script>
+/* ===========================================================================
+   SLIDE PRESENTATION CONTROLLER
+   Fixed 16:9 stage: all slides are authored at 1920x1080 and the stage is
+   scaled as a single unit. Content is never reflowed for the device.
+   =========================================================================== */
+class SlidePresentation {
+    constructor(){
+        this.slides   = Array.from(document.querySelectorAll('.slide'));
+        this.stage    = document.getElementById('deckStage');
+        this.counter  = document.getElementById('counter');
+        this.progress = document.getElementById('progress');
+        this.current  = 0;
+
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupPointerNav();
+        this.setupTouchNav();
+        this.show(0);
+    }
+
+    /* --- Scale the whole stage to fit the window (letterbox/pillarbox) --- */
+    setupStageScale(){
+        const scale = () => {
+            const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const x = (window.innerWidth  - 1920 * f) / 2;
+            const y = (window.innerHeight - 1080 * f) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+
+    /* --- Arrows, space, page up/down, home/end --- */
+    setupKeyboardNav(){
+        document.addEventListener('keydown', e => {
+            if (e.target.getAttribute && e.target.getAttribute('contenteditable') === 'true') return;
+            switch(e.key){
+                case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown':
+                    e.preventDefault(); this.next(); break;
+                case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+                    e.preventDefault(); this.prev(); break;
+                case 'Home': e.preventDefault(); this.show(0); break;
+                case 'End':  e.preventDefault(); this.show(this.slides.length - 1); break;
+            }
+        });
+    }
+
+    /* --- Buttons + mouse wheel (throttled) --- */
+    setupPointerNav(){
+        document.getElementById('nextBtn').addEventListener('click', () => this.next());
+        document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+
+        let locked = false;
+        window.addEventListener('wheel', e => {
+            if (locked || document.body.classList.contains('editing')) return;
+            if (Math.abs(e.deltaY) < 18) return;
+            locked = true;
+            e.deltaY > 0 ? this.next() : this.prev();
+            setTimeout(() => { locked = false; }, 650);
+        }, { passive: true });
+    }
+
+    /* --- Swipe on touch devices --- */
+    setupTouchNav(){
+        let x0 = null, y0 = null;
+        window.addEventListener('touchstart', e => {
+            x0 = e.changedTouches[0].clientX; y0 = e.changedTouches[0].clientY;
+        }, { passive: true });
+        window.addEventListener('touchend', e => {
+            if (x0 === null) return;
+            const dx = e.changedTouches[0].clientX - x0;
+            const dy = e.changedTouches[0].clientY - y0;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
+            x0 = y0 = null;
+        }, { passive: true });
+    }
+
+    next(){ this.show(this.current + 1); }
+    prev(){ this.show(this.current - 1); }
+
+    /* --- Toggling .visible off then on replays that slide's reveal chain --- */
+    show(i){
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, n) => {
+            const on = n === this.current;
+            s.classList.toggle('active', on);
+            s.classList.toggle('visible', on);
+        });
+        const pad = n => String(n).padStart(2, '0');
+        this.counter.textContent = `${pad(this.current + 1)} / ${pad(this.slides.length)}`;
+        this.progress.style.width = ((this.current + 1) / this.slides.length * 100) + '%';
+    }
+}
+
+/* ===========================================================================
+   INLINE TEXT EDITING
+   Hidden by default. Revealed by hovering the top-left hotzone (with a 400ms
+   grace period so the pointer can travel to the button) or by pressing E.
+   Edits persist to localStorage and can be written back out as a new file.
+   =========================================================================== */
+class InlineEditor {
+    constructor(deck){
+        this.deck = deck;
+        this.isActive = false;
+        this.key = 'esdh-deck-edits-v2';
+        this.selector = 'h1,h2,h3,p,span.band-q,figcaption,.flabel,.callout-b,.hp-val';
+        this.restore();
+    }
+
+    toggle(){
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        this.stage().forEach(el => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+        if (!this.isActive) this.persist();
+    }
+
+    stage(){ return Array.from(document.querySelectorAll('.deck-stage ' + this.selector)); }
+
+    /* Index-addressed so restoring survives a reload without needing ids */
+    persist(){
+        const data = {};
+        this.stage().forEach((el, i) => { data[i] = el.innerHTML; });
+        try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+    }
+
+    restore(){
+        let data;
+        try { data = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) { return; }
+        if (!data) return;
+        this.stage().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+    }
+
+    /* Ctrl/Cmd+S writes the edited deck out as a downloadable copy */
+    save(){
+        this.persist();
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+        const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'multi_researcher_cesdm_workflow_deck_v2.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+}
+
+/* --- Wire it all up --- */
+const deck   = new SlidePresentation();
+const editor = new InlineEditor(deck);
+
+const hotzone    = document.querySelector('.edit-hotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout  = null;
+
+// JS-driven hover with a grace period. A CSS `~` sibling selector cannot be
+// used here: pointer-events:none on the button breaks the hover chain.
+const showToggle = () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); };
+const hideToggle = () => {
+    hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400);
+};
+hotzone.addEventListener('mouseenter', showToggle);
+hotzone.addEventListener('mouseleave', hideToggle);
+editToggle.addEventListener('mouseenter', showToggle);
+editToggle.addEventListener('mouseleave', hideToggle);
+hotzone.addEventListener('click', () => editor.toggle());
+editToggle.addEventListener('click', () => editor.toggle());
+
+document.addEventListener('keydown', e => {
+    const editingNow = e.target.getAttribute && e.target.getAttribute('contenteditable') === 'true';
+    if ((e.key === 'e' || e.key === 'E') && !editingNow) editor.toggle();
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); editor.save(); }
+});
+</script>
+</body>
+</html>

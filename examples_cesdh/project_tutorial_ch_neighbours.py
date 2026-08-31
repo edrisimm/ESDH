@@ -4,7 +4,7 @@ project_tutorial_ch_neighbours.py
 ==================================
 
 Runs the CESDM "Switzerland + neighbours" tutorial and persists every artifact
-it produces into CESDH — the Semantic Lakehouse that versions, catalogues and
+it produces into CESDH - the Semantic Lakehouse that versions, catalogues and
 provenance-tracks energy-model data. The CESDM model code is *imported and
 executed*, not re-implemented: this script calls
 ``examples/tutorial_ch_neighbours.py::build_model()`` directly, exports the
@@ -25,7 +25,7 @@ What you'll see
     1. A plain-language explanation of what CESDH is and why it is here.
     2. The real CESDM tutorial building the 5-country model (its own step log).
     3. Seven artifacts exported to bytes: YAML x2, JSON x2, CSV, HDF5,
-       datapackage — plus Parquet when pyarrow is installed.
+       datapackage - plus Parquet when pyarrow is installed.
     4. An upload line per artifact:  OK uploaded ch_neighbours_2030.yaml (62.0 KB)
     5. Commit SHAs for the run branch and the tag name that identifies it.
     6. A catalogue search and a byte-for-byte SHA-256 round-trip check.
@@ -44,10 +44,11 @@ import logging
 import os
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Literal, NamedTuple, Optional
+from typing import Any, Literal, NamedTuple
 
 # ── Optional pretty output ───────────────────────────────────────────────────
 # `rich` is not in src/requirements.txt, so it is strictly optional: if it is
@@ -56,7 +57,7 @@ try:  # pragma: no cover - presentation only
     from rich.console import Console as _RichConsole
     from rich.table import Table as _RichTable
 
-    _CONSOLE: Optional[Any] = _RichConsole()
+    _CONSOLE: Any | None = _RichConsole()
     RICH_AVAILABLE = True
 except ImportError:  # pragma: no cover - presentation only
     _CONSOLE = None
@@ -90,7 +91,7 @@ def banner(title: str) -> None:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 2 — What is CESDH, and why are we using it here?
+# SECTION 2 - What is CESDH, and why are we using it here?
 # ═════════════════════════════════════════════════════════════════════════════
 
 WHAT_IS_CESDH = """
@@ -135,7 +136,7 @@ CESDH exists.
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 3 — Setup and configuration
+# SECTION 3 - Setup and configuration
 # ═════════════════════════════════════════════════════════════════════════════
 #
 # REAL SYMBOLS, REAL PORTS.  Everything below was checked against the source
@@ -143,7 +144,7 @@ CESDH exists.
 #
 #   * The SDK class is `EnergyDLMClient`, re-exported from the `cesdh` package
 #     as `CESDHClient` (src/sdk/__init__.py). There is no `cesdh.sdk` module.
-#   * The gateway listens on :8080, NOT :8000 — :8000 is LakeFS (and the LakeFS
+#   * The gateway listens on :8080, NOT :8000 - :8000 is LakeFS (and the LakeFS
 #     UI, so Section 9 points you at :8000 rather than :8001).
 #   * MinIO is :9000 for the S3 API and :9001 for the console. Fuseki is :3030.
 #   * `repository` is REQUIRED on every call. It is validated as an S3 bucket
@@ -173,15 +174,21 @@ class Config:
 
     # Only gateway_url and lakefs_url are used by the SDK; the MinIO and Fuseki
     # endpoints are recorded so the summary can tell you where to go looking.
-    gateway_url: str = os.environ.get("CESDH_DATA_HUB_ENDPOINT", "http://localhost:8080")
+    gateway_url: str = os.environ.get(
+        "CESDH_DATA_HUB_ENDPOINT", "http://localhost:8080"
+    )
     lakefs_url: str = os.environ.get("LAKEFS_URL", "http://localhost:8000")
     minio_url: str = os.environ.get("MINIO_URL", "http://localhost:9000")
-    minio_console_url: str = os.environ.get("MINIO_CONSOLE_URL", "http://localhost:9001")
+    minio_console_url: str = os.environ.get(
+        "MINIO_CONSOLE_URL", "http://localhost:9001"
+    )
     fuseki_url: str = os.environ.get("FUSEKI_URL", "http://localhost:3030")
 
     # Bucket-safe: lowercase alphanumeric and hyphens only.
-    repository: str = os.environ.get("CESDH_REPOSITORY", "project-tutorial-ch-neighbours")
-    # owner must not contain spaces — validated in src/sdk/__init__.py.
+    repository: str = os.environ.get(
+        "CESDH_REPOSITORY", "project-tutorial-ch-neighbours"
+    )
+    # owner must not contain spaces - validated in src/sdk/__init__.py.
     owner: str = os.environ.get("CESDH_OWNER", "FEN-team")
     version: str = os.environ.get("CESDH_VERSION", "1.0")
     # The tutorial builds the 2030 horizon (see its ch_neighbours_2030 exports).
@@ -190,7 +197,7 @@ class Config:
 
     # Set CESDH_RUN_BRANCH to pin a branch and re-upload into it (force=True
     # supersedes the previous datasets); otherwise a fresh run-<UTC> branch.
-    run_branch_override: Optional[str] = os.environ.get("CESDH_RUN_BRANCH")
+    run_branch_override: str | None = os.environ.get("CESDH_RUN_BRANCH")
     search_timeout: int = int(os.environ.get("CESDH_SEARCH_TIMEOUT", "180"))
 
     started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -225,7 +232,7 @@ class Artifact(NamedTuple):
     data: bytes
     kind: ArtifactKind
     description: str
-    force_tier: Optional[str] = None
+    force_tier: str | None = None
 
     @property
     def size(self) -> int:
@@ -246,7 +253,7 @@ def human_bytes(n: int) -> str:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 4 — Run the CESDM tutorial
+# SECTION 4 - Run the CESDM tutorial
 # ═════════════════════════════════════════════════════════════════════════════
 #
 # The tutorial is imported and executed as-is. It expects its own package root
@@ -260,7 +267,7 @@ def _import_tutorial() -> Any:
         path = str(extra)
         if path not in sys.path:
             sys.path.insert(0, path)
-    import tutorial_ch_neighbours as tutorial  # noqa: E402  (path set above)
+    import tutorial_ch_neighbours as tutorial
 
     return tutorial
 
@@ -303,8 +310,8 @@ def build_model_and_collect_artifacts(cfg: Config) -> tuple[Any, list[Artifact]]
     # YAML/JSON dumps of the system model are genuine CESDM payloads, so we let
     # structural fingerprinting route them (they land in Tier 2 and are fully
     # shredded into the knowledge graph). The derived tabular/binary/schema
-    # exports are pinned to Tier 1 — they are outputs, not system models.
-    plan: list[tuple[str, ArtifactKind, str, Callable[[str], Any], Optional[str]]] = [
+    # exports are pinned to Tier 1 - they are outputs, not system models.
+    plan: list[tuple[str, ArtifactKind, str, Callable[[str], Any], str | None]] = [
         (
             "ch_neighbours_2030.yaml",
             "yaml",
@@ -355,7 +362,7 @@ def build_model_and_collect_artifacts(cfg: Config) -> tuple[Any, list[Artifact]]
             artifacts.append(Artifact(filename, payload, kind, description, tier))
             say(f"  exported {filename} ({human_bytes(len(payload))})")
         except Exception:
-            logger.exception("Export failed for %s — skipping this artifact", filename)
+            logger.exception("Export failed for %s - skipping this artifact", filename)
             say(f"  skipped  {filename} (export failed, see log)")
 
     # Frictionless datapackage: writes a directory, so it is handled separately
@@ -382,7 +389,7 @@ def build_model_and_collect_artifacts(cfg: Config) -> tuple[Any, list[Artifact]]
             )
             say(f"  exported datapackage.json ({human_bytes(len(payload))})")
     except Exception:
-        logger.exception("Frictionless export failed — skipping")
+        logger.exception("Frictionless export failed - skipping")
         say("  skipped  datapackage.json (export failed, see log)")
 
     # Parquet needs pyarrow, which is not a hard dependency of this repo. This
@@ -402,7 +409,7 @@ def build_model_and_collect_artifacts(cfg: Config) -> tuple[Any, list[Artifact]]
     except ImportError:
         say("  skipped  ch_neighbours_2030.parquet (pyarrow not installed - optional)")
     except Exception:
-        logger.exception("Parquet export failed — skipping")
+        logger.exception("Parquet export failed - skipping")
         say("  skipped  ch_neighbours_2030.parquet (export failed, see log)")
 
     # A small provenance sidecar describing the run itself.
@@ -429,7 +436,8 @@ def build_model_and_collect_artifacts(cfg: Config) -> tuple[Any, list[Artifact]]
                 "entity_class_count": len(counts),
                 "entity_total": sum(counts.values()),
                 "entity_counts": "; ".join(
-                    f"{cls}={n}" for cls, n in sorted(counts.items(), key=lambda kv: -kv[1])
+                    f"{cls}={n}"
+                    for cls, n in sorted(counts.items(), key=lambda kv: -kv[1])
                 ),
             },
             indent=2,
@@ -445,7 +453,7 @@ def build_model_and_collect_artifacts(cfg: Config) -> tuple[Any, list[Artifact]]
         )
         say(f"  exported run_manifest.json ({human_bytes(len(payload))})")
     except Exception:
-        logger.exception("Run manifest generation failed — skipping")
+        logger.exception("Run manifest generation failed - skipping")
 
     return model, artifacts
 
@@ -503,7 +511,7 @@ def model_summary(model: Any) -> str:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 5 — Create a CESDH repository (project root) and a per-run branch
+# SECTION 5 - Create a CESDH repository (project root) and a per-run branch
 # ═════════════════════════════════════════════════════════════════════════════
 #
 # Both the repository and the branch are created EXPLICITLY here, using the
@@ -515,7 +523,7 @@ def model_summary(model: Any) -> str:
 # Treating 409 as "already there, carry on" is what keeps the script idempotent.
 
 
-def _status_code(exc: Exception) -> Optional[int]:
+def _status_code(exc: Exception) -> int | None:
     """HTTP status behind an SDK error, or None if it was not an HTTP failure.
 
     Read off the exception rather than importing requests, so this example
@@ -557,7 +565,7 @@ def prepare_repository(client: CESDHClient, cfg: Config) -> dict[str, Any]:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 6 — Upload each artifact through the gateway
+# SECTION 6 - Upload each artifact through the gateway
 # ═════════════════════════════════════════════════════════════════════════════
 #
 # The gateway stores the bytes in MinIO under {branch}/raw/{dataset_id}/{name},
@@ -578,9 +586,9 @@ def prepare_repository(client: CESDHClient, cfg: Config) -> dict[str, Any]:
 @dataclass
 class UploadOutcome:
     artifact: Artifact
-    dataset_id: Optional[str] = None
-    commit_sha: Optional[str] = None
-    lakefs_uri: Optional[str] = None
+    dataset_id: str | None = None
+    commit_sha: str | None = None
+    lakefs_uri: str | None = None
     status: str = "pending"
     detail: str = ""
 
@@ -594,7 +602,7 @@ def upload_artifacts(
     cfg: Config,
     artifacts: list[Artifact],
     run_id: str,
-    scenario_metadata: Optional[dict[str, Any]] = None,
+    scenario_metadata: dict[str, Any] | None = None,
 ) -> list[UploadOutcome]:
     """Upload every artifact, never letting one failure abort the run."""
     outcomes: list[UploadOutcome] = []
@@ -616,7 +624,7 @@ def upload_artifacts(
                     force_tier=artifact.force_tier,
                     run_id=run_id,
                     # Supplies the geography and target year the catalog turns
-                    # into dcat:keyword tags — this is what makes the run
+                    # into dcat:keyword tags - this is what makes the run
                     # findable by "Switzerland" in Section 8 [a].
                     scenario_metadata=scenario_metadata,
                     commit_message=(
@@ -654,13 +662,13 @@ def upload_artifacts(
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 7 — Commit and tag the run
+# SECTION 7 - Commit and tag the run
 # ═════════════════════════════════════════════════════════════════════════════
 
 
 def report_commit_and_tag(
     client: CESDHClient, cfg: Config, outcomes: list[UploadOutcome], summary: str
-) -> Optional[str]:
+) -> str | None:
     """Report the per-upload commits and tag the finished run.
 
     There is no separate "commit the run" call, and deliberately so: the gateway
@@ -700,11 +708,13 @@ def report_commit_and_tag(
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 8 — Verify the catalog and the data
+# SECTION 8 - Verify the catalog and the data
 # ═════════════════════════════════════════════════════════════════════════════
 
 
-def verify_catalog(client: CESDHClient, cfg: Config, query: str) -> list[dict[str, Any]]:
+def verify_catalog(
+    client: CESDHClient, cfg: Config, query: str
+) -> list[dict[str, Any]]:
     """Natural-language search over Fuseki (LLM -> SPARQL, via the gateway).
 
     Non-deterministic by nature: a local 8B model does not always emit valid,
@@ -768,10 +778,10 @@ def verify_round_trip(
         say("  nothing was uploaded successfully - skipping round-trip")
         return False
 
-    chosen: Optional[UploadOutcome] = None
-    hit_ids = {
-        str(h.get("dataset", "")).rsplit("#", 1)[-1] for h in search_hits
-    } | {str(h.get("dataset_id", "")) for h in search_hits}
+    chosen: UploadOutcome | None = None
+    hit_ids = {str(h.get("dataset", "")).rsplit("#", 1)[-1] for h in search_hits} | {
+        str(h.get("dataset_id", "")) for h in search_hits
+    }
     for outcome in uploaded:
         if outcome.dataset_id in hit_ids:
             chosen = outcome
@@ -803,7 +813,7 @@ def verify_round_trip(
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# SECTION 9 — Cleanup / next steps
+# SECTION 9 - Cleanup / next steps
 # ═════════════════════════════════════════════════════════════════════════════
 
 
@@ -812,7 +822,7 @@ def print_summary(
     outcomes: list[UploadOutcome],
     round_trip_ok: bool,
     summary: str,
-    tag_commit: Optional[str] = None,
+    tag_commit: str | None = None,
 ) -> None:
     ok = [o for o in outcomes if o.ok]
     total_bytes = sum(o.artifact.size for o in ok)
@@ -825,8 +835,9 @@ def print_summary(
         ("commit (head)", head),
         (
             "tag",
-            f"{cfg.tag_name} -> {tag_commit[:12]}..." if tag_commit else
-            f"{cfg.tag_name} (not created)",
+            f"{cfg.tag_name} -> {tag_commit[:12]}..."
+            if tag_commit
+            else f"{cfg.tag_name} (not created)",
         ),
         ("citable ref", f"lakefs://{cfg.repository}/{cfg.tag_name}"),
         ("model", summary),
@@ -854,14 +865,18 @@ def print_summary(
         say("")
         say(f"  {len(failed)} artifact(s) did not land:")
         for outcome in failed:
-            say(f"    - {outcome.artifact.name} [{outcome.status}] {outcome.detail[:70]}")
+            say(
+                f"    - {outcome.artifact.name} [{outcome.status}] {outcome.detail[:70]}"
+            )
 
     say("")
     say("  What to try next")
     say(f"    1. Open the LakeFS UI at {cfg.lakefs_url} and diff branch")
     say(f"       '{cfg.run_branch}' against 'main' to see exactly what this run added.")
     say("    2. Query Fuseki directly with the SPARQL the gateway generated - e.g.")
-    say("       client.sparql('SELECT ?s WHERE { GRAPH <...catalog> { ?dataset ?p ?s } }')")
+    say(
+        "       client.sparql('SELECT ?s WHERE { GRAPH <...catalog> { ?dataset ?p ?s } }')"
+    )
     say("       Bind your subject to ?dataset: the gateway splices a repository")
     say("       filter onto that exact variable name.")
     say("    3. Promote this run to main once you are happy with it (merge")
@@ -897,8 +912,11 @@ def main() -> int:
     say(f"  owner        {cfg.owner}")
     say(f"  rich output  {'yes' if RICH_AVAILABLE else 'no (plain text fallback)'}")
 
-    client = CESDHClient(repository=cfg.repository, gateway_url=cfg.gateway_url,
-                         lakefs_url=cfg.lakefs_url)
+    client = CESDHClient(
+        repository=cfg.repository,
+        gateway_url=cfg.gateway_url,
+        lakefs_url=cfg.lakefs_url,
+    )
 
     banner("SECTION 4 - Run the CESDM tutorial")
     try:
