@@ -54,24 +54,11 @@ result = cesdh.upload_raw(
     force_tier="generic",        # raw data, not a CESDM model
 )
 df = cesdh.download_to_dataframe(result["dataset_id"], "my-project")
-```
-
-**Service endpoints once running:**
-
-| Service | URL | Notes |
-|---|---|---|
-| Gateway API (Swagger) | <http://localhost:8080/docs> | OpenAPI explorer for all endpoints |
-| Dashboard | <http://localhost:8501> | Catalog, entity classes, scenarios, query console |
-| LakeFS UI | <http://localhost:8000> | Repository browser, branches, commits |
-| MinIO console | <http://localhost:9001> | Raw object storage |
-| Documentation | <http://localhost:8008> | The full documentation set |
-| Fuseki | <http://localhost:3030> | SPARQL API only - no web UI in the local build |
-
 ---
 
 ## Documentation
 
-The full documentation is served at **<http://localhost:8008>** when the stack is running. Sources
+The full documentation is served at **<https://docs.fen-esdh.ch>** when the stack is running. Sources
 are in [`docs/`](docs/).
 
 **Start here:** [`docs/getting-started/index.md`](docs/getting-started/index.md)
